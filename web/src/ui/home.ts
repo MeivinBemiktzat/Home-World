@@ -8,7 +8,7 @@ import { HomeView } from '../home/engine';
 import { ROOMS, ROOM_BY_ID, RoomId, SLOT_BY_ID, SLOTS, FINISH_BY_ID, FINISH_SLOTS, FRAMES, TASKS, TaskDef, SlotDef, FinishSlot } from '../data/house';
 import { CATALOG, EXTRAS, Price } from '../data/catalog';
 import { ALL_FINISHES, finishMaterial } from '../home/materials';
-import { h, icon, toast, speech, confetti, hasModal, modal, priceTag, builderSvg } from './dom';
+import { h, icon, toast, speech, confetti, hasModal, modal, priceTag, builderSvg, fluent } from './dom';
 import { topbar, disposeTopbar } from './topbar';
 import { openSettings, openDaily, openMissions, openShop, openChest, flyReward, rewardRow, confirmDialog } from './panels';
 
@@ -51,6 +51,7 @@ function finishName(id: string) {
   return FRAMES[id]?.name || ALL_FINISHES[id]?.name || '';
 }
 
+const BUILDER_TIPS = ['שלום! לחץ על הסימונים בבית כדי להתחיל משימת שיפוץ.', 'כוכבים מרוויחים בשלבים – וכל כוכב מקדם את השיפוץ!', 'אפשר ללחוץ על רהיט כדי להזיז או לסובב אותו.', 'התאמה של 5 בשורה יוצרת כדור קסם!', 'אל תשכח לאסוף את המתנה היומית!']
 const BUILDER_LINES = ['עבודה יפה! ממשיכים הלאה.', 'נראה נהדר! הבית מתחדש.', 'בחירה מצוינת, יש לך טעם טוב!', 'עוד צעד לבית החלומות!', 'מושלם! מה עושים עכשיו?'];
 
 export class HomeScreen {
@@ -145,7 +146,7 @@ export class HomeScreen {
     strip.appendChild(this.roomChip('house', 'כל הבית', ''));
     for (const r of ROOMS) {
       const p = roomProgress(r.id);
-      strip.appendChild(this.roomChip(r.id, r.name, `${p.done}/${p.total}`));
+      strip.appendChild(this.roomChip(r.id, r.name, `${p.done}/${p.total}`, r.icon));
     }
     const lvl = Math.min(store.s.maxLevel, 300);
     const play = h('button', { class: 'btn big play-btn', onclick: () => this.nav.play() }, 'שחק', h('small', {}, `שלב ${lvl}`));
@@ -158,7 +159,7 @@ export class HomeScreen {
     this.buildPins();
   }
 
-  private roomChip(id: RoomId | 'house', name: string, prog: string) {
+  private roomChip(id: RoomId | 'house', name: string, prog: string, ico = 'house') {
     const locked = id !== 'house' && !store.isRoomUnlocked(id);
     const chip = h('div', { class: 'room-chip' + (this.room === id ? ' active' : '') + (locked ? ' locked' : ''), onclick: () => {
       if (locked) {
@@ -167,7 +168,7 @@ export class HomeScreen {
         return;
       }
       this.goRoom(id);
-    } }, locked ? icon('lock') : null, name, prog ? h('span', { class: 'prog' }, prog) : null);
+    } }, locked ? icon('lock') : fluent(ico, 22), name, prog ? h('span', { class: 'prog' }, prog) : null);
     chip.style.pointerEvents = 'auto';
     return chip;
   }
@@ -665,8 +666,13 @@ export class HomeScreen {
 
   // ------------------------------------------------------------------ tap furniture in 3D → move / rotate
 
-  private onPick(p: { kind: 'slot' | 'extra'; id: string } | null) {
+  private onPick(p: { kind: 'slot' | 'extra' | 'builder'; id: string } | null) {
     if (!p || this.mode !== 'normal' || this.busy || hasModal()) return;
+    if (p.kind === 'builder') {
+      this.view.builder.wave();
+      speech(BUILDER_TIPS[Math.floor(Math.random() * BUILDER_TIPS.length)]);
+      return;
+    }
     if (p.kind === 'slot') {
       const slot = SLOT_BY_ID[p.id];
       const t = TASKS.find((x) => x.slot === slot.id);
@@ -758,7 +764,7 @@ export class HomeScreen {
     if (store.s.flags.welcomed) return;
     store.s.flags.welcomed = true;
     store.commit();
-    const lines = ['שלום! אני שמעון הקבלן. ירשת בית ישן – ויחד נהפוך אותו לבית חלומות!', 'שחק בשלבים כדי להרוויח כוכבים ומטבעות, ואז השתמש בהם למשימות השיפוץ.', 'בוא נתחיל: לחץ על הסימון מעל הגרוטאות כדי לפנות אותן!'];
+    const lines = ['שלום! אני יוסף הקבלן. ירשת בית ישן – ויחד נהפוך אותו לבית חלומות!', 'שחק בשלבים כדי להרוויח כוכבים ומטבעות, ואז השתמש בהם למשימות השיפוץ.', 'בוא נתחיל: לחץ על הסימון מעל הגרוטאות כדי לפנות אותן!'];
     let i = 0;
     const next = () => {
       if (i < lines.length) speech(lines[i++], { onDone: next });

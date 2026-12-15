@@ -5,7 +5,7 @@ import { levelReward, bumpMission } from '../core/economy';
 import { getLevel, MAX_LEVEL, CHAPTERS, chapterOf, LevelDef } from '../data/levels';
 import { Match3Game, GoalState } from '../match3/game';
 import { goalIcon } from '../match3/sprites';
-import { h, icon, modal, toast, confetti, builderSvg, hasModal, closeTopModal } from './dom';
+import { h, icon, modal, toast, confetti, builderSvg, hasModal, closeTopModal, fluent } from './dom';
 import { topbar, disposeTopbar } from './topbar';
 import { openSettings, openShop, rewardRow, flyReward, BOOSTER_NAMES, boosterIcon } from './panels';
 
@@ -45,10 +45,10 @@ export class MapScreen {
     const cur = store.s.maxLevel;
     const shownMax = Math.min(MAX_LEVEL, Math.max(cur + 25, 40));
     const step = 110;
-    const W = Math.min(window.innerWidth, 520);
+    const W = Math.min(window.innerWidth, 640);
     const top = 120, bottom = 160;
     const totalH = top + bottom + (shownMax - 1) * step;
-    const inner = h('div', { class: 'map-inner', style: { height: totalH + 'px', maxWidth: '520px', margin: '0 auto' } });
+    const inner = h('div', { class: 'map-inner', style: { height: totalH + 'px', maxWidth: '640px', margin: '0 auto' } });
     const pos = (n: number) => {
       const y = totalH - bottom - (n - 1) * step;
       const x = W / 2 + Math.sin(n * 0.9) * (W * 0.3);
@@ -67,7 +67,7 @@ export class MapScreen {
     svgEl.innerHTML = `<path d="${d}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#e8d3a6" stroke-width="16" stroke-dasharray="2 18" stroke-linecap="round"/>`;
     inner.appendChild(svgEl);
     // chapter banners & decorations
-    const decos = ['🌳', '🌷', '🌲', '🏡', '🌻', '⛲', '🌴', '🍋', '🪴', '🌿'];
+    const decos = ['deciduous-tree', 'tulip', 'evergreen-tree', 'house-with-garden', 'sunflower', 'fountain', 'palm-tree', 'lemon', 'potted-plant', 'herb', 'cherry-blossom', 'mushroom', 'butterfly', 'bouquet', 'national-park', 'grapes', 'cactus', 'bird'];
     for (const ch of CHAPTERS) {
       if (ch.from > shownMax) break;
       const p = pos(ch.from);
@@ -76,7 +76,7 @@ export class MapScreen {
     for (let n = 2; n <= shownMax; n += 3) {
       const p = pos(n);
       const side = p.x > W / 2 ? -1 : 1;
-      inner.appendChild(h('div', { class: 'map-deco', style: { left: Math.max(4, Math.min(W - 50, p.x + side * (W * 0.32))) + 'px', top: p.y - 30 + 'px' } }, decos[n % decos.length]));
+      inner.appendChild(h('div', { class: 'map-deco', style: { left: Math.max(4, Math.min(W - 50, p.x + side * (W * 0.32))) + 'px', top: p.y - 30 + 'px' } }, fluent(decos[n % decos.length], 46)));
     }
     for (let n = 1; n <= shownMax; n++) {
       const p = pos(n);
@@ -152,7 +152,7 @@ export function levelIntro(n: number, nav: PlayNav) {
     title: `שלב ${n}`,
     color: '',
     body: [
-      h('div', { class: 'center muted', style: { marginTop: '-4px' } }, chapterOf(n).name + (best ? ` · שיא: ${'★'.repeat(best)}` : '')),
+      h('div', { class: 'center muted', style: { marginTop: '-4px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '4px' } }, chapterOf(n).name, best ? ' · שיא:' : null, ...(best ? Array.from({ length: best }, () => h('span', { style: { width: '18px', height: '18px', display: 'inline-flex' } }, icon('star'))) : [])),
       h('div', { class: 'center', style: { fontWeight: '900', fontSize: '18px', marginTop: '8px' } }, 'המטרות'),
       goals,
       h('div', { class: 'center muted' }, `${lv.moves} מהלכים · בחר מגברים לפתיחה:`),

@@ -113,7 +113,7 @@ export const M = {
     return get(`leafcard:${color}`, () => new THREE.MeshStandardMaterial({ map: T.leafTexture(color), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.65 }));
   },
   foliage(color = '#4c8a3a') {
-    return get(`foliage:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true }));
+    return get(`foliage:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
   },
   soil() {
     return get('soilm', () => new THREE.MeshStandardMaterial({ map: T.soil(), roughness: 1 }));

@@ -3,13 +3,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Builder } from './builder';
+import { CATALOG } from '../data/catalog';
 import { House, GROUND_Y, buildItem } from './house';
 import { ROOM_BY_ID, RoomId, SLOT_BY_ID, SlotDef } from '../data/house';
 import { radialGlow, setTextureQuality } from './textures';
 import { ease, clamp } from '../core/util';
 import { store } from '../core/state';
 
-export type Pick = { kind: 'slot'; id: string } | { kind: 'extra'; id: string } | null;
+export type Pick = { kind: 'slot'; id: string } | { kind: 'extra'; id: string } | { kind: 'builder'; id: string } | null;
 
 interface Spark {
   sprite: THREE.Sprite;
@@ -25,6 +27,7 @@ export class HomeView {
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
   house = new House();
+  builder = new Builder();
   sun!: THREE.DirectionalLight;
   hemi!: THREE.HemisphereLight;
   lampPool: THREE.PointLight[] = [];
@@ -81,6 +84,9 @@ export class HomeView {
     this.setupEnvironment();
     this.setupLights();
     this.scene.add(this.house.root);
+    this.scene.add(this.builder.root);
+    this.builder.homeRoom = () => this.focusRoom;
+    this.builder.isFree = (x, z) => this.isFloorFree(x, z);
     const ringGeo = new THREE.RingGeometry(0.9, 1.0, 48);
     ringGeo.rotateX(-Math.PI / 2);
     this.selRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.9, depthWrite: false }));
@@ -205,6 +211,8 @@ export class HomeView {
     this.clampTarget();
     this.updateCutaway();
     this.house.update(dt, this.time);
+    this.builder.studyBuilt = this.house.studyBuilt;
+    this.builder.update(dt, this.time);
     this.updateLamps();
     this.updateSparks(dt);
     this.scene.traverse((o) => {
@@ -405,8 +413,22 @@ export class HomeView {
     return this.raycaster.intersectObject(obj, true).length > 0;
   }
 
+  /** True when no furniture stands at this floor spot (used for Yosef's walks). */
+  isFloorFree(x: number, z: number) {
+    const check = (o: THREE.Object3D) => {
+      const id = o.userData.itemId as string;
+      if (!id || id === 'nothing' || id.startsWith('rug') || id.startsWith('curt') || id.startsWith('art')) return true;
+      const r = (CATALOG[id]?.radius || 0.6) + 0.45;
+      return Math.hypot(o.position.x - x, o.position.z - z) > r;
+    };
+    for (const o of this.house.slotObjects.values()) if (!check(o)) return false;
+    for (const o of this.house.extraObjects.values()) if (!check(o)) return false;
+    return true;
+  }
+
   pick(e: PointerEvent): Pick {
     this.raycaster.setFromCamera(this.ndc(e), this.camera);
+    if (this.builder.root.visible && this.raycaster.intersectObject(this.builder.root, true).length) return { kind: 'builder', id: 'yosef' };
     const objs = [...this.house.slotsGroup.children, ...this.house.extrasGroup.children].filter((o) => o.visible);
     const hits = this.raycaster.intersectObjects(objs, true);
     for (const h of hits) {

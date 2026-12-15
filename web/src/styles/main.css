@@ -1462,7 +1462,8 @@ body {
   opacity: 0.5;
 }
 .day.claimed::after {
-  content: '✓';
+  content: '';
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%2334c759' stroke='white' stroke-width='2'/%3E%3Cpath d='M6.5 12.5l3.5 3.5 7.5-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/42px no-repeat;
   position: absolute;
   inset: 0;
   display: flex;
@@ -1620,5 +1621,205 @@ body {
   }
   .btn.big {
     font-size: 22px;
+  }
+}
+
+img.fluent {
+  display: inline-block;
+  vertical-align: middle;
+  object-fit: contain;
+  pointer-events: none;
+}
+.room-chip img.fluent {
+  margin-inline-end: -2px;
+}
+
+/* ============================================================ landscape layout (the game runs sideways) */
+@media (orientation: landscape) {
+  .backdrop {
+    padding: 8px;
+  }
+  .modal {
+    width: min(560px, 100%);
+    max-height: calc(100% - 8px);
+  }
+  .modal-head {
+    font-size: 21px;
+    padding: 8px 50px 10px;
+  }
+  .close-x {
+    top: 5px;
+    width: 34px;
+    height: 34px;
+  }
+  .modal-body {
+    overflow-y: auto;
+  }
+  .modal-foot {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+  .days {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .day.big {
+    grid-column: span 1;
+  }
+  .big-stars {
+    height: 70px;
+    margin: 0 0 4px;
+  }
+  .big-stars svg {
+    width: 56px;
+    height: 56px;
+  }
+  .big-stars svg:nth-child(2) {
+    width: 70px;
+    height: 70px;
+  }
+
+  /* home */
+  .side {
+    top: calc(var(--safe-top) + 58px);
+    gap: 24px;
+  }
+  .side.right {
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+  }
+  .side.left {
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+  }
+  .round-btn {
+    width: 50px;
+    height: 50px;
+  }
+  .round-btn svg {
+    width: 28px;
+    height: 28px;
+  }
+  .bottom-bar {
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    right: auto;
+    bottom: calc(var(--safe-bot) + 10px);
+    padding: 0;
+  }
+  .play-btn {
+    min-width: 170px;
+  }
+  .room-strip {
+    bottom: calc(var(--safe-bot) + 14px);
+    right: calc(env(safe-area-inset-right, 0px) + 74px);
+    left: 210px;
+    justify-content: safe flex-start;
+    padding: 6px 4px;
+  }
+  .speech {
+    bottom: calc(var(--safe-bot) + 78px);
+    max-width: 62%;
+    right: 76px;
+  }
+  .sheet {
+    left: auto;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(460px, 50vw);
+    max-height: none;
+    border-radius: 26px 0 0 26px;
+    border-top: none;
+    border-left: 4px solid #fff;
+    animation: slide-in-side 0.3s cubic-bezier(0.2, 1, 0.3, 1);
+  }
+  .choose {
+    bottom: calc(var(--safe-bot) + 8px);
+    gap: 6px;
+  }
+  .choose-title {
+    font-size: 16px;
+    padding: 5px 14px;
+  }
+  .choose-row .card {
+    width: 92px;
+    padding: 5px 4px;
+  }
+  .choose-row .card .thumb {
+    width: 64px;
+    height: 64px;
+  }
+  .choose-row .card .name {
+    min-height: 26px;
+    font-size: 12px;
+  }
+  .choose .btn {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  /* match-3: info panel | board | boosters */
+  .game {
+    display: grid;
+    grid-template-columns: minmax(190px, 26vw) 1fr 104px;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'top board boost' 'score board boost' 'side board boost';
+  }
+  .g-top {
+    grid-area: top;
+    flex-wrap: wrap;
+    padding: calc(var(--safe-top) + 10px) 8px 6px calc(env(safe-area-inset-right, 0px) + 10px);
+    align-content: flex-start;
+  }
+  .g-top .g-moves {
+    flex: 1;
+  }
+  .g-goals {
+    order: 3;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 6px;
+    min-height: 74px;
+  }
+  .g-score {
+    grid-area: score;
+    margin: 6px 10px 0 8px;
+  }
+  .g-board {
+    grid-area: board;
+    min-height: 0;
+  }
+  .g-bottom {
+    grid-area: boost;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 0 0 70px;
+  }
+  .g-pause {
+    right: auto;
+    left: calc(env(safe-area-inset-left, 0px) + 26px);
+    bottom: calc(var(--safe-bot) + 12px);
+  }
+  .booster-tip {
+    top: 12px;
+    bottom: auto;
+  }
+  .level-hint {
+    top: auto;
+    bottom: 12px;
+    left: 120px;
+    right: auto;
+    max-width: 55%;
+  }
+  .map-inner {
+    max-width: 640px !important;
+  }
+}
+@keyframes slide-in-side {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
   }
 }

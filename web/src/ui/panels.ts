@@ -2,7 +2,7 @@
 import { store } from '../core/state';
 import { sfx } from '../core/audio';
 import { DAILY_GIFTS, dailyStatus, claimDaily, ensureMissions, MISSION_DEFS, claimMission, roomName } from '../core/economy';
-import { h, icon, modal, toast, flyIcons, confetti, ICON } from './dom';
+import { h, icon, modal, toast, flyIcons, confetti, ICON, fluent } from './dom';
 import { RoomId } from '../data/house';
 
 const center = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
@@ -149,7 +149,7 @@ export function openMissions(onChange: () => void) {
       const pct = Math.round((ms.progress / ms.target) * 100);
       const ready = !ms.claimed && ms.progress >= ms.target;
       const btn = ms.claimed
-        ? h('span', { style: { color: 'var(--green-d)', fontWeight: '900' } }, 'הושלם ✓')
+        ? h('span', { style: { color: 'var(--green-d)', fontWeight: '900', display: 'inline-flex', alignItems: 'center', gap: '4px' } }, fluent('check-mark-button', 22), 'הושלם')
         : h('button', { class: 'btn small ' + (ready ? '' : 'gray'), disabled: ready ? undefined : true, onclick: (e: MouseEvent) => {
           const rw = claimMission(i);
           if (!rw) return;

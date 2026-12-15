@@ -21,12 +21,12 @@ export interface RoomDef {
 }
 
 export const ROOMS: RoomDef[] = [
-  { id: 'living', name: 'הסלון', icon: '🛋️', min: [-7.9, 0.1], max: [-0.1, 5.9], focus: [-4, 0.6, 3], dist: 11, azimuth: 0.35, polar: 0.95, indoor: true },
-  { id: 'kitchen', name: 'המטבח', icon: '🍳', min: [0.1, 0.1], max: [7.9, 5.9], focus: [4, 0.6, 3], dist: 11, azimuth: -0.35, polar: 0.95, indoor: true },
-  { id: 'bedroom', name: 'חדר השינה', icon: '🛏️', min: [-7.9, -5.9], max: [-2.1, -0.1], focus: [-5, 0.6, -3], dist: 10, azimuth: 0.3, polar: 0.85, indoor: true },
-  { id: 'bathroom', name: 'חדר הרחצה', icon: '🛁', min: [-1.9, -5.9], max: [2.9, -0.1], focus: [0.5, 0.6, -3], dist: 9, azimuth: 0, polar: 0.85, indoor: true },
-  { id: 'study', name: 'חדר העבודה', icon: '📚', min: [3.1, -5.9], max: [7.9, -0.1], focus: [5.5, 0.6, -3], dist: 9.5, azimuth: -0.3, polar: 0.85, indoor: true },
-  { id: 'garden', name: 'החצר והגינה', icon: '🌳', min: [-11.5, 6.4], max: [11.5, 14], focus: [0, 0.5, 6], dist: 24, azimuth: 0.0, polar: 1.0, indoor: false },
+  { id: 'living', name: 'הסלון', icon: 'couch-and-lamp', min: [-7.9, 0.1], max: [-0.1, 5.9], focus: [-4, 0.6, 3], dist: 11, azimuth: 0.35, polar: 0.95, indoor: true },
+  { id: 'kitchen', name: 'המטבח', icon: 'cooking', min: [0.1, 0.1], max: [7.9, 5.9], focus: [4, 0.6, 3], dist: 11, azimuth: -0.35, polar: 0.95, indoor: true },
+  { id: 'bedroom', name: 'חדר השינה', icon: 'bed', min: [-7.9, -5.9], max: [-2.1, -0.1], focus: [-5, 0.6, -3], dist: 10, azimuth: 0.3, polar: 0.85, indoor: true },
+  { id: 'bathroom', name: 'חדר הרחצה', icon: 'bathtub', min: [-1.9, -5.9], max: [2.9, -0.1], focus: [0.5, 0.6, -3], dist: 9, azimuth: 0, polar: 0.85, indoor: true },
+  { id: 'study', name: 'חדר העבודה', icon: 'books', min: [3.1, -5.9], max: [7.9, -0.1], focus: [5.5, 0.6, -3], dist: 9.5, azimuth: -0.3, polar: 0.85, indoor: true },
+  { id: 'garden', name: 'החצר והגינה', icon: 'deciduous-tree', min: [-11.5, 6.4], max: [11.5, 14], focus: [0, 0.5, 6], dist: 24, azimuth: 0.0, polar: 1.0, indoor: false },
 ];
 
 export const ROOM_BY_ID = Object.fromEntries(ROOMS.map((r) => [r.id, r])) as Record<RoomId, RoomDef>;

@@ -1,5 +1,6 @@
 // DOM helpers, SVG icon set, modals, sheets, toasts, flying reward icons, confetti and the builder character.
 import { sfx } from '../core/audio';
+import { FLUENT } from './fluent';
 
 type Child = Node | string | number | null | undefined | false;
 
@@ -245,7 +246,7 @@ export function dismissSpeeches() {
 }
 
 export function speech(text: string, opts: { title?: string; onDone?: () => void; bottom?: number } = {}) {
-  const el = h('div', { class: 'speech' }, h('div', { class: 'avatar', html: builderSvg() }), h('div', { class: 'text' }, h('b', {}, opts.title || 'שמעון הקבלן'), text));
+  const el = h('div', { class: 'speech' }, h('div', { class: 'avatar', html: builderSvg() }), h('div', { class: 'text' }, h('b', {}, opts.title || 'יוסף הקבלן'), text));
   if (opts.bottom !== undefined) el.style.bottom = opts.bottom + 'px';
   overlay().appendChild(el);
   let done = false;
@@ -273,4 +274,16 @@ export function priceTag(p: { coins?: number; diamonds?: number; stars?: number 
   if (p.diamonds) parts.push(h('span', { class: 'price' }, icon('diamond'), String(p.diamonds)));
   if (!parts.length) parts.push(h('span', { class: 'price' }, 'חינם'));
   return h('span', { style: { display: 'inline-flex', gap: '8px' } }, ...parts);
+}
+
+/** A professional colour icon (Fluent Emoji Flat set) as an <img>. */
+export function fluent(name: string, size = 28, extra: Record<string, string> = {}): HTMLImageElement {
+  const svgText = FLUENT[name] || FLUENT['sparkles'];
+  const img = document.createElement('img');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+  img.alt = '';
+  img.draggable = false;
+  img.className = 'fluent';
+  Object.assign(img.style, { width: size + 'px', height: size + 'px' }, extra);
+  return img;
 }
