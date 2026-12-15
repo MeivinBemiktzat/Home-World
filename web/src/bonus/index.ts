@@ -2,12 +2,12 @@
 // The caller awards the rewards from the returned result – the games never give currency themselves.
 import './bonus.css';
 import { Frame, Game, GameStart, clamp } from './frame';
-import { startMemory } from './memory';
-import { startCatch } from './catch';
-import { startWhack } from './whack';
-import { startStack } from './stack';
+import { startMemory, memoryPairs } from './memory';
+import { startCatch, catchTarget } from './catch';
+import { startWhack, whackTarget } from './whack';
+import { startStack, stackTarget } from './stack';
 import { startShell } from './shell';
-import { startSlide } from './slide';
+import { startSlide, slideTime } from './slide';
 
 export type BonusKind = 'memory' | 'catch' | 'whack' | 'stack' | 'shell' | 'slide';
 
@@ -42,12 +42,12 @@ interface GameDef {
 }
 
 const DEFS: Record<BonusKind, GameDef> = {
-  memory: { start: startMemory, theme: 'wood', rules: 'הפכו שני קלפים בכל פעם ומצאו את כל הזוגות לפני שהזמן נגמר.', goal: () => 'למצוא את כל הזוגות' },
-  catch: { start: startCatch, theme: 'sky', rules: 'גררו את ארגז הכלים ימינה ושמאלה ותפסו מטבעות, יהלומים וכוכבים. לבנה שנופלת עליכם = פסילה!', goal: () => 'להגיע ליעד הנקודות' },
-  whack: { start: startWhack, theme: 'board', rules: 'הקישו על המסמרים כשהם קופצים. מסמר זהב שווה יותר – אבל אל תפגעו בדלי הצבע!', goal: () => 'להגיע ליעד הנקודות' },
-  stack: { start: startStack, theme: 'site', rules: 'הקישו כדי להפיל את הלבנה. מה שבולט מעבר למגדל – נחתך!', goal: () => 'לבנות מגדל לגובה היעד' },
+  memory: { start: startMemory, theme: 'wood', rules: 'הפכו שני קלפים בכל פעם ומצאו את כל הזוגות לפני שהזמן נגמר.', goal: (d) => `למצוא ${memoryPairs(d)} זוגות` },
+  catch: { start: startCatch, theme: 'sky', rules: 'גררו את ארגז הכלים ימינה ושמאלה ותפסו מטבעות, יהלומים וכוכבים. לבנה שנופלת עליכם = פסילה!', goal: (d, s) => `לאסוף ${catchTarget(d, s)} נקודות` },
+  whack: { start: startWhack, theme: 'board', rules: 'הקישו על המסמרים כשהם קופצים. מסמר זהב שווה יותר – אבל אל תפגעו בדלי הצבע!', goal: (d, s) => `לצבור ${whackTarget(d, s)} נקודות ב-30 שניות` },
+  stack: { start: startStack, theme: 'site', rules: 'הקישו כדי להפיל את הלבנה. מה שבולט מעבר למגדל – נחתך!', goal: (d, s) => `לבנות מגדל של ${stackTarget(d, s)} קומות` },
   shell: { start: startShell, theme: 'warehouse', rules: 'זכרו מתחת לאיזה ארגז מסתתר האוצר, עקבו אחריו בזמן הערבוב ובחרו נכון.', goal: () => 'לנצח ב-2 מתוך 3 סיבובים' },
-  slide: { start: startSlide, theme: 'room', rules: 'הקישו על חלק ליד המשבצת הריקה כדי להזיז אותו. הרכיבו את התמונה!', goal: () => 'להרכיב את התמונה לפני שהזמן נגמר' },
+  slide: { start: startSlide, theme: 'room', rules: 'הקישו על חלק ליד המשבצת הריקה כדי להזיז אותו. הרכיבו את התמונה!', goal: (d, s) => `להרכיב את התמונה תוך ${slideTime(d, s)} שניות` },
 };
 
 interface Session {

@@ -20,9 +20,11 @@ interface Debris {
   hue: number;
 }
 
+export const stackTarget = (d: number, special: boolean) => 8 + Math.round(8 * d) + (special ? 2 : 0);
+
 export function startStack(ctx: GameCtx): Game {
   const { d, special } = ctx;
-  const target = 8 + Math.round(8 * d) + (special ? 2 : 0);
+  const target = stackTarget(d, special);
   const speed0 = 0.5 + 0.55 * d + (special ? 0.08 : 0); // field widths per second
   const accel = 0.025 + 0.02 * d;
 

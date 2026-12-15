@@ -100,10 +100,12 @@ function composePicture(size: number): string {
   return cv.toDataURL();
 }
 
+export const slideTime = (d: number, special: boolean) => Math.round(110 - 40 * d - (special ? 10 : 0));
+
 export function startSlide(ctx: GameCtx): Game {
   const { d, special } = ctx;
   const N = 3;
-  const total = Math.round(110 - 40 * d - (special ? 10 : 0));
+  const total = slideTime(d, special);
   let left = total;
   let over = false;
   let moves = 0;

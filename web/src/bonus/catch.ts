@@ -16,10 +16,12 @@ interface Drop {
   spin: number;
 }
 
+export const catchTarget = (d: number, special: boolean) => Math.round((300 + 280 * d + (special ? 60 : 0)) / 10) * 10;
+
 export function startCatch(ctx: GameCtx): Game {
   const { d, special } = ctx;
   const total = Math.round(30 + 15 * d);
-  const target = Math.round((300 + 280 * d + (special ? 60 : 0)) / 10) * 10;
+  const target = catchTarget(d, special);
   const brickFrac = 0.15 + 0.15 * d + (special ? 0.05 : 0);
   const baseInterval = 0.62 - 0.22 * d;
   const baseSpeed = 0.42 + 0.38 * d + (special ? 0.06 : 0);

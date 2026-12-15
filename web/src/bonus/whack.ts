@@ -20,10 +20,12 @@ interface Peg {
 const RISE = 0.14;
 const POINTS: Record<Kind, number> = { nail: 10, gold: 30, bucket: -20 };
 
+export const whackTarget = (d: number, special: boolean) => Math.round((160 + 150 * d + (special ? 30 : 0)) / 10) * 10;
+
 export function startWhack(ctx: GameCtx): Game {
   const { d, special } = ctx;
   const total = 30;
-  const target = Math.round((160 + 150 * d + (special ? 30 : 0)) / 10) * 10;
+  const target = whackTarget(d, special);
   const stayBase = 1.15 - 0.5 * d - (special ? 0.08 : 0);
   const interval = 0.85 - 0.4 * d;
   const maxUp = 1 + Math.round(d * 2.4);

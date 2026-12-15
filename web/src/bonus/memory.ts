@@ -14,9 +14,11 @@ interface Card {
   matched: boolean;
 }
 
+export const memoryPairs = (d: number) => (d < 0.34 ? 6 : d < 0.67 ? 8 : 10);
+
 export function startMemory(ctx: GameCtx): Game {
   const { d } = ctx;
-  const pairs = d < 0.34 ? 6 : d < 0.67 ? 8 : 10;
+  const pairs = memoryPairs(d);
   const total = Math.round(pairs * (5.2 - 1.6 * d) + 8 - (ctx.special ? 4 : 0));
   let left = total;
   let score = 0;
