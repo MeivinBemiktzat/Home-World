@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">#1a1035</item>
+        <item name="android:navigationBarColor">#1a1035</item>
+    </style>
+</resources>
