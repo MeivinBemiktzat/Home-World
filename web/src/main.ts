@@ -13,6 +13,7 @@ import { nextFrame } from './core/util';
 import { closeTopModal, closeAllModals, hasModal, dismissSpeeches } from './ui/dom';
 import { HomeScreen } from './ui/home';
 import { preloadArt } from './assets/art';
+import { playBonus, bonusBack, bonusPause } from './bonus';
 import { MapScreen, GameScreen, levelIntro, PlayNav } from './ui/play';
 
 declare global {
@@ -89,7 +90,7 @@ async function boot() {
   boot.classList.add('hide');
   setTimeout(() => boot.remove(), 600);
   home.welcome();
-  (window as any).__hw = { store, nav, get screen() { return current; } };
+  (window as any).__hw = { store, nav, playBonus, get screen() { return current; } };
   store.saveNow();
 
   // first touch unlocks audio (browser autoplay policy)
@@ -104,6 +105,7 @@ async function boot() {
 // ------------------------------------------------------------------ lifecycle hooks (Android + browser)
 
 window.hwOnBack = () => {
+  if (bonusBack()) return true;
   if (current instanceof GameScreen) return current.back();
   if (hasModal()) return closeTopModal();
   if (current) return current.back();
@@ -114,6 +116,7 @@ let pausedView = false;
 window.hwOnPause = () => {
   store.saveNow();
   sfx.pause();
+  bonusPause(true);
   if (current === home && home) {
     pausedView = true;
     (home as any).view.stop();
@@ -122,6 +125,7 @@ window.hwOnPause = () => {
 
 window.hwOnResume = () => {
   sfx.resume();
+  bonusPause(false);
   if (pausedView && current === home) (home as any).view.start();
   pausedView = false;
 };
