@@ -1,5 +1,7 @@
-// Fully synthesized sound effects & background music (WebAudio) – no audio files needed.
+// Synthesized sound effects (WebAudio) + the background music track.
+// Music: "12 Mornings" by Audionautix.com (CC BY 4.0).
 import { store } from './state';
+import musicUrl from '../assets/music/12mornings.mp3';
 
 class AudioEngine {
   ctx: AudioContext | null = null;
@@ -7,9 +9,8 @@ class AudioEngine {
   sfxBus!: GainNode;
   musicBus!: GainNode;
   private noiseBuf: AudioBuffer | null = null;
-  private musicTimer: any = 0;
-  private musicStep = 0;
   private musicMode: 'home' | 'game' = 'home';
+  private track: HTMLAudioElement | null = null;
   private suspended = false;
 
   unlock() {
@@ -32,18 +33,35 @@ class AudioEngine {
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      this.startMusic();
     }
     if (this.ctx.state === 'suspended' && !this.suspended) this.ctx.resume();
+    if (!this.track) {
+      this.track = new Audio(musicUrl);
+      this.track.loop = true;
+      this.track.preload = 'auto';
+    }
+    this.syncMusic();
   }
 
   pause() {
     this.suspended = true;
     this.ctx?.suspend();
+    this.syncMusic();
   }
   resume() {
     this.suspended = false;
     this.ctx?.resume();
+    this.syncMusic();
+  }
+
+  /** Starts / stops the music track to match the setting and app state. */
+  syncMusic() {
+    const t = this.track;
+    if (!t) return;
+    t.volume = this.musicMode === 'game' ? 0.32 : 0.45;
+    if (store.s.settings.music && !this.suspended) {
+      if (t.paused) t.play().catch(() => {});
+    } else if (!t.paused) t.pause();
   }
 
   private get on() {
@@ -190,32 +208,7 @@ class AudioEngine {
 
   setMusicMode(m: 'home' | 'game') {
     this.musicMode = m;
-  }
-
-  /** Gentle generative music: soft pad chords + plucked pentatonic melody. */
-  private startMusic() {
-    const c = this.ctx!;
-    const chordsHome = [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]];
-    const chordsGame = [[293.7, 370, 440], [246.9, 293.7, 370], [196, 246.9, 293.7], [220, 277.2, 329.6]];
-    const pentaHome = [523.3, 587.3, 659.3, 784, 880, 1046.5];
-    const pentaGame = [587.3, 659.3, 740, 880, 987.8, 1174.7];
-    const beat = 0.42;
-    const tick = () => {
-      if (!this.ctx) return;
-      if (store.s.settings.music && !this.suspended && c.state === 'running') {
-        const step = this.musicStep++;
-        const chords = this.musicMode === 'home' ? chordsHome : chordsGame;
-        const penta = this.musicMode === 'home' ? pentaHome : pentaGame;
-        const ch = chords[Math.floor(step / 8) % chords.length];
-        if (step % 8 === 0) for (const f of ch) this.tone(f / 2, beat * 8, 'sine', 0.06, 0, undefined, this.musicBus);
-        if (step % 2 === 0) this.tone(ch[0] / 4, beat * 1.6, 'triangle', 0.07, 0, undefined, this.musicBus);
-        const r = Math.sin(step * 12.9898) * 43758.5453;
-        const rr = r - Math.floor(r);
-        if (rr > 0.35) this.tone(penta[Math.floor(rr * 997) % penta.length], beat * 1.4, 'triangle', 0.05, 0, undefined, this.musicBus);
-      }
-      this.musicTimer = setTimeout(tick, beat * 1000);
-    };
-    tick();
+    this.syncMusic();
   }
 }
 

@@ -1,9 +1,11 @@
 // Yosef the contractor: a 3D character who walks around the house (through the real doors),
 // hammers when a renovation is bought, waves when tapped and cheers when a room is finished.
-// The body is a simple joint hierarchy animated procedurally (no external model files needed).
+// He is drawn from the four hand-made character images (front / three-quarter / side / back):
+// a card that always faces the camera and picks the image that matches the way he is facing.
 import * as THREE from 'three';
 import { RoomId, ROOM_BY_ID } from '../data/house';
 import { roomAt, GROUND_Y } from './house';
+import { ART } from '../assets/art';
 
 type Place = RoomId | 'outside';
 type Mode = 'idle' | 'walk' | 'build' | 'wave' | 'cheer' | 'think';
@@ -17,33 +19,23 @@ const DOORS: [Place, [number, number], Place, [number, number], boolean?][] = [
   ['kitchen', [6.9, 0.6], 'study', [6.9, -0.6], true],
 ];
 
-const mat = (color: string, rough = 0.8, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
-
-function capsule(r: number, len: number, mat: THREE.Material) {
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), mat);
-  m.castShadow = true;
-  return m;
-}
-function ball(r: number, mat: THREE.Material, sx = 1, sy = 1, sz = 1) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), mat);
-  m.scale.set(sx, sy, sz);
-  m.castShadow = true;
-  return m;
-}
+const VIEWS = ['y_front', 'y_threequarter', 'y_side', 'y_back'] as const;
+type View = (typeof VIEWS)[number];
+const HEIGHT = 1.78;
 
 export class Builder {
   root = new THREE.Group();
-  private body = new THREE.Group();
-  private hips = new THREE.Group();
-  private torso = new THREE.Group();
-  private head = new THREE.Group();
-  private armL = new THREE.Group();
-  private armR = new THREE.Group();
-  private foreL = new THREE.Group();
-  private foreR = new THREE.Group();
-  private legL = new THREE.Group();
-  private legR = new THREE.Group();
-  private hammer = new THREE.Group();
+  /** turns towards the camera every frame (cylindrical billboard) */
+  private bill = new THREE.Group();
+  /** bob / tilt pivot at the feet */
+  private pivot = new THREE.Group();
+  private card: THREE.Mesh;
+  private cardMat: THREE.MeshBasicMaterial;
+  private hammer: THREE.Mesh;
+  private tex = new Map<View, THREE.Texture>();
+  private aspect = new Map<View, number>();
+  private view: View = 'y_front';
+  private mirror = 1;
   private mode: Mode = 'idle';
   private modeT = 0;
   private path: THREE.Vector3[] = [];
@@ -54,7 +46,9 @@ export class Builder {
   private hitCycle = 0;
   private idleFor = 0;
   private faceY = 0;
+  private curY = 0;
   private lookAt: THREE.Vector3 | null = null;
+  camera: THREE.Camera | null = null;
   room: Place = 'living';
   studyBuilt = false;
   /** sound/effect hooks set by the view */
@@ -68,145 +62,47 @@ export class Builder {
   onTeleport: (from: THREE.Vector3, to: THREE.Vector3) => void = () => {};
 
   constructor() {
-    this.buildModel();
-    this.root.add(this.body);
-    this.root.userData.builder = true;
-    this.root.position.set(-3.6, 0, 4.2);
-  }
-
-  // ------------------------------------------------------------------ model
-
-  private buildModel() {
-    const skin = mat('#f2c29b', 0.6, { emissive: '#3a1a08', emissiveIntensity: 0.05 });
-    const shirt = mat('#3f7fd6', 0.85);
-    const vest = mat('#ff8a1c', 0.6);
-    const stripe = mat('#f4f4ea', 0.3, { emissive: '#ffffff', emissiveIntensity: 0.15 });
-    const pants = mat('#2b3442', 0.9);
-    const shoe = mat('#4a2e1a', 0.5);
-    const beard = mat('#4a2f1e', 0.95);
-    const helmet = new THREE.MeshPhysicalMaterial({ color: '#ffc61a', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15 });
-    const belt = mat('#6b4423', 0.7);
-    const white = mat('#ffffff', 0.7);
-    const black = mat('#1a1410', 0.4);
-    const metal = new THREE.MeshStandardMaterial({ color: '#9aa3ad', roughness: 0.3, metalness: 1 });
-    const wood = mat('#a0682f', 0.6);
-
-    // proportions: ~1.72 m, slightly chunky & friendly
-    this.body.add(this.hips);
-    this.hips.position.y = 0.86;
-    // legs (pivot at hip)
-    for (const [leg, x] of [[this.legL, 0.11], [this.legR, -0.11]] as [THREE.Group, number][]) {
-      leg.position.set(x, 0, 0);
-      const thigh = capsule(0.085, 0.62, pants);
-      thigh.position.y = -0.4;
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.28), shoe);
-      foot.geometry.translate(0, 0, 0.05);
-      foot.position.set(0, -0.8, 0.02);
-      foot.castShadow = true;
-      leg.add(thigh, foot);
-      this.hips.add(leg);
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.translate(0, 0.5, 0);
+    this.cardMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, toneMapped: false });
+    this.card = new THREE.Mesh(geo, this.cardMat);
+    this.card.userData.builder = true;
+    const loader = new THREE.TextureLoader();
+    for (const v of VIEWS) {
+      const t = loader.load(ART[v], (tx) => {
+        const img = tx.image as HTMLImageElement;
+        this.aspect.set(v, img.width / img.height);
+        if (v === this.view) this.applyView();
+      });
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      this.tex.set(v, t);
     }
-    // torso
-    this.hips.add(this.torso);
-    const belly = ball(0.25, shirt, 1, 1.25, 0.9);
-    belly.position.y = 0.25;
-    const vestM = ball(0.258, vest, 1.0, 1.15, 0.93);
-    vestM.position.y = 0.3;
-    vestM.scale.multiplyScalar(1.0);
-    // open vest front: cut by putting the shirt slightly in front
-    const shirtFront = ball(0.2, shirt, 0.55, 1.05, 0.9);
-    shirtFront.position.set(0, 0.3, 0.07);
-    const s1 = new THREE.Mesh(new THREE.TorusGeometry(0.262, 0.018, 6, 30), stripe);
-    s1.rotation.x = Math.PI / 2;
-    s1.scale.set(1, 0.93, 1);
-    s1.position.y = 0.2;
-    const s2 = s1.clone();
-    s2.position.y = 0.36;
-    const beltM = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 30), belt);
-    beltM.rotation.x = Math.PI / 2;
-    beltM.position.y = 0.03;
-    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.08), belt);
-    pouch.position.set(-0.22, -0.03, 0.08);
-    // tzitzit strings at the hips
-    const tz = new THREE.Group();
-    for (const sx of [0.2, -0.2]) for (let i = 0; i < 4; i++) {
-      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.28, 4), white);
-      str.position.set(sx + (i - 1.5) * 0.008, -0.12, 0.1 - i * 0.004);
-      tz.add(str);
-    }
-    this.torso.add(belly, vestM, shirtFront, s1, s2, beltM, pouch, tz);
-    // arms (pivot at shoulder)
-    for (const [arm, fore, x] of [[this.armL, this.foreL, 0.31], [this.armR, this.foreR, -0.31]] as [THREE.Group, THREE.Group, number][]) {
-      arm.position.set(x, 0.5, 0);
-      const upper = capsule(0.07, 0.24, shirt);
-      upper.position.y = -0.16;
-      const vestCap = ball(0.085, vest);
-      vestCap.position.y = -0.02;
-      fore.position.y = -0.33;
-      const lower = capsule(0.06, 0.2, shirt);
-      lower.position.y = -0.13;
-      const hand = ball(0.065, skin, 1, 1.1, 0.9);
-      hand.position.y = -0.3;
-      fore.add(lower, hand);
-      arm.add(upper, vestCap, fore);
-      this.torso.add(arm);
-    }
-    // hammer in the right hand
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.36, 8), wood);
-    handle.position.y = 0;
-    const headH = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.06), metal);
-    headH.position.y = 0.17;
-    this.hammer.add(handle, headH);
-    this.hammer.position.set(0, -0.31, 0.06);
-    this.hammer.rotation.x = Math.PI / 2;
-    this.hammer.traverse((o) => (o.castShadow = true));
+    // a small hammer card, swung while building
+    const hgeo = new THREE.PlaneGeometry(0.42, 0.42);
+    hgeo.translate(0, 0.14, 0);
+    const htex = loader.load(ART.ui_hammer);
+    htex.colorSpace = THREE.SRGBColorSpace;
+    this.hammer = new THREE.Mesh(hgeo, new THREE.MeshBasicMaterial({ map: htex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, toneMapped: false }));
     this.hammer.visible = false;
-    this.foreR.add(this.hammer);
-    // head
-    this.head.position.y = 0.66;
-    this.torso.add(this.head);
-    const neck = capsule(0.07, 0.05, skin);
-    neck.position.y = -0.06;
-    const face = ball(0.17, skin, 1, 1.08, 1);
-    face.position.y = 0.12;
-    const beardM = ball(0.165, beard, 1.02, 0.95, 0.95);
-    beardM.position.set(0, 0.03, 0.035);
-    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 16, Math.PI), mat('#7a3020', 0.6));
-    mouth.rotation.z = Math.PI;
-    mouth.position.set(0, 0.06, 0.18);
-    const nose = ball(0.032, skin, 1, 0.9, 1);
-    nose.position.set(0, 0.11, 0.17);
-    const eyes = new THREE.Group();
-    for (const ex of [0.06, -0.06]) {
-      const e = ball(0.022, black, 1, 1.2, 0.6);
-      e.position.set(ex, 0.165, 0.152);
-      const hl = ball(0.007, white);
-      hl.position.set(ex + 0.008, 0.172, 0.165);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.014, 0.02), beard);
-      brow.position.set(ex, 0.21, 0.15);
-      brow.rotation.z = ex > 0 ? -0.12 : 0.12;
-      eyes.add(e, hl, brow);
-    }
-    const earL = ball(0.035, skin, 0.6, 1, 1);
-    earL.position.set(0.17, 0.12, 0);
-    const earR = earL.clone();
-    earR.position.x = -0.17;
-    // hard hat
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), helmet);
-    dome.position.y = 0.2;
-    dome.scale.set(1.05, 0.95, 1.1);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 28), helmet);
-    brim.position.set(0, 0.2, 0.03);
-    brim.scale.set(1, 1, 1.15);
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.38), helmet);
-    ridge.position.set(0, 0.36, 0.01);
-    this.head.add(neck, face, beardM, mouth, nose, eyes, earL, earR, dome, brim, ridge);
-    for (const o of [dome, brim, ridge]) o.castShadow = true;
-    // soft contact shadow blob (works even when real shadows are off)
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false }));
+    this.pivot.add(this.card, this.hammer);
+    this.bill.add(this.pivot);
+    this.root.add(this.bill);
+    // soft contact shadow blob
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.012;
     this.root.add(sh);
+    this.root.userData.builder = true;
+    this.root.position.set(-3.6, 0, 4.2);
+    this.applyView();
+  }
+
+  private applyView() {
+    this.cardMat.map = this.tex.get(this.view) || null;
+    this.cardMat.needsUpdate = true;
+    const a = this.aspect.get(this.view) || 0.58;
+    this.card.scale.set(HEIGHT * a * this.mirror, HEIGHT, 1);
   }
 
   // ------------------------------------------------------------------ navigation
@@ -436,42 +332,54 @@ export class Builder {
     }
     if (this.lookAt) this.faceY = Math.atan2(this.lookAt.x - P.x, this.lookAt.z - P.z);
     // smooth turn
-    let dy = this.faceY - this.root.rotation.y;
+    let dy = this.faceY - this.curY;
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
-    this.root.rotation.y += dy * Math.min(1, dt * 9);
+    this.curY += dy * Math.min(1, dt * 9);
+    this.orient();
     this.animate(dt, time, speed);
   }
 
+  /** Turns the card to the camera and picks the image for his facing relative to it. */
+  private orient() {
+    const P = this.root.position;
+    const cam = this.camera;
+    const camAz = cam ? Math.atan2(cam.position.x - P.x, cam.position.z - P.z) : 0;
+    this.bill.rotation.y = camAz;
+    let rel = this.curY - camAz;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
+    const ar = Math.abs(rel);
+    const v: View = ar < Math.PI / 8 ? 'y_front' : ar < (3 * Math.PI) / 8 ? 'y_threequarter' : ar < (3 * Math.PI) / 4 ? 'y_side' : 'y_back';
+    // the side & three-quarter images look to the right of the screen; mirror when he faces left
+    const mirror = v === 'y_front' ? 1 : rel >= 0 ? 1 : -1;
+    if (v !== this.view || mirror !== this.mirror) {
+      this.view = v;
+      this.mirror = mirror;
+      this.applyView();
+    }
+  }
+
   private animate(dt: number, time: number, speed: number) {
-    const k = Math.min(1, dt * 12);
-    const L = (o: THREE.Object3D, x: number, y: number, z: number) => {
-      o.rotation.x += (x - o.rotation.x) * k;
-      o.rotation.y += (y - o.rotation.y) * k;
-      o.rotation.z += (z - o.rotation.z) * k;
-    };
-    let bodyY = 0, lean = 0;
-    let lx = 0, rx = 0, alx = 0, arx = 0, alz = 0.08, arz = -0.08, flx = -0.15, frx = -0.15, headX = 0, headY = 0;
+    const k = Math.min(1, dt * 14);
+    let y = 0, tilt = 0, sx = 1, sy = 1;
     const m = this.mode;
+    const dir = this.mirror; // which screen side he faces
     if (m === 'walk' && speed > 0) {
-      this.phase += dt * 9;
-      const s = Math.sin(this.phase);
-      lx = s * 0.55;
-      rx = -s * 0.55;
-      alx = -s * 0.5;
-      arx = s * 0.5;
-      flx = frx = -0.35;
-      bodyY = Math.abs(Math.cos(this.phase)) * 0.045;
-      lean = 0.08;
+      this.phase += dt * 10;
+      y = Math.abs(Math.sin(this.phase)) * 0.07;
+      tilt = Math.sin(this.phase) * 0.06;
     } else if (m === 'build') {
       const t = this.modeT * 7;
       const hit = Math.sin(t);
-      arx = 1.85 + hit * 0.8;
-      frx = 0.25 + Math.max(0, hit) * 0.4;
-      alx = 0.6;
-      flx = 0.9;
-      lean = 0.22;
-      headX = 0.25;
+      tilt = -dir * (0.05 + Math.max(0, hit) * 0.06);
+      sy = 1 - Math.max(0, -hit) * 0.03;
+      sx = 1 + Math.max(0, -hit) * 0.02;
+      // hammer swings in front of him
+      const front = this.view === 'y_front' || this.view === 'y_back' ? 0.36 : 0.42 * dir;
+      this.hammer.position.set(front, 0.95, 0.06);
+      this.hammer.rotation.z = -dir * (0.3 + hit * 0.9);
+      this.hammer.scale.x = dir;
       const cyc = Math.floor((t + Math.PI / 2) / (Math.PI * 2));
       if (cyc > this.hitCycle) {
         this.hitCycle = cyc;
@@ -479,37 +387,24 @@ export class Builder {
         this.onHammerHit(p);
       }
     } else if (m === 'wave') {
-      arz = -2.6 + Math.sin(this.modeT * 12) * 0.35;
-      frx = -0.2;
-      headY = Math.sin(this.modeT * 3) * 0.15;
-      bodyY = 0;
+      tilt = Math.sin(this.modeT * 10) * 0.08;
+      y = Math.abs(Math.sin(this.modeT * 5)) * 0.04;
     } else if (m === 'cheer') {
       const j = Math.abs(Math.sin(this.modeT * 7));
-      bodyY = j * 0.18;
-      alz = 2.7;
-      arz = -2.7;
-      flx = frx = 0;
-      lx = rx = -j * 0.3;
+      y = j * 0.28;
+      sy = 1 + j * 0.04;
+      sx = 1 - j * 0.03;
     } else if (m === 'think') {
-      arx = 1.0;
-      frx = 1.7;
-      headX = -0.15;
-      headY = 0.3;
+      tilt = Math.sin(this.modeT * 2) * 0.05;
     } else {
-      // idle: breathe, glance around
-      bodyY = Math.sin(time * 2) * 0.006;
-      headY = Math.sin(time * 0.7) * 0.35;
-      headX = Math.sin(time * 0.43) * 0.06;
+      // idle: breathe
+      sy = 1 + Math.sin(time * 2.2) * 0.012;
+      sx = 1 - Math.sin(time * 2.2) * 0.006;
     }
-    this.body.position.y += (bodyY - this.body.position.y) * k;
-    L(this.torso, lean, 0, 0);
-    L(this.legL, lx, 0, 0);
-    L(this.legR, rx, 0, 0);
-    L(this.armL, alx, 0, alz);
-    L(this.armR, arx, 0, arz);
-    L(this.foreL, flx, 0, 0);
-    L(this.foreR, frx, 0, 0);
-    L(this.head, headX, headY, 0);
-    this.torso.scale.y = 1 + Math.sin(time * 2) * 0.008;
+    const p = this.pivot;
+    p.position.y += (y - p.position.y) * k;
+    p.rotation.z += (tilt - p.rotation.z) * k;
+    p.scale.x += (sx - p.scale.x) * k;
+    p.scale.y += (sy - p.scale.y) * k;
   }
 }

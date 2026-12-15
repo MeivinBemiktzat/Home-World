@@ -1389,9 +1389,16 @@ export class Match3Game {
       for (let cc = 0; cc < this.cols; cc++) {
         if (!this.grid[r][cc].open) continue;
         const x = this.ox + cc * cs, y = this.oy + r * cs;
-        ctx.fillStyle = (r + cc) % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.24)';
-        roundRect(ctx, x + 1, y + 1, cs - 2, cs - 2, cs * 0.14);
-        ctx.fill();
+        const tile = (r + cc) % 2 ? this.sprites.tileDark : this.sprites.tileLight;
+        if (tile) {
+          ctx.globalAlpha = 0.5;
+          ctx.drawImage(tile, x + 1, y + 1, cs - 2, cs - 2);
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.fillStyle = (r + cc) % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.24)';
+          roundRect(ctx, x + 1, y + 1, cs - 2, cs - 2, cs * 0.14);
+          ctx.fill();
+        }
       }
     this.bgCache = c;
     return c;
@@ -1413,7 +1420,7 @@ export class Match3Game {
     for (let r = 0; r < this.rows; r++)
       for (let c = 0; c < this.cols; c++) {
         const cell = this.grid[r][c];
-        if (cell.open && cell.dust > 0) ctx.drawImage(S.dust[cell.dust - 1], this.ox + c * cs, this.oy + r * cs, cs, cs);
+        if (cell.open && cell.dust > 0) ctx.drawImage(S.dust[cell.dust - 1], this.ox + c * cs + cs * 0.02, this.oy + r * cs + cs * 0.02, cs * 0.96, cs * 0.96);
       }
     // selection
     if (this.sel) {
@@ -1448,7 +1455,11 @@ export class Match3Game {
       for (let c = 0; c < this.cols; c++) {
         const cell = this.grid[r][c];
         if (!cell.open) continue;
-        if (cell.ice > 0) ctx.drawImage(S.ice[cell.ice - 1], this.ox + c * cs, this.oy + r * cs, cs, cs);
+        if (cell.ice > 0) {
+          ctx.globalAlpha = cell.ice > 1 ? 0.72 : 0.6;
+          ctx.drawImage(S.ice[cell.ice - 1], this.ox + c * cs, this.oy + r * cs, cs, cs);
+          ctx.globalAlpha = 1;
+        }
         if (cell.box > 0) ctx.drawImage(S.box[Math.min(3, cell.box) - 1], this.ox + c * cs, this.oy + r * cs, cs, cs);
       }
     // beams

@@ -12,6 +12,7 @@ import { ensureMissions } from './core/economy';
 import { nextFrame } from './core/util';
 import { closeTopModal, closeAllModals, hasModal, dismissSpeeches } from './ui/dom';
 import { HomeScreen } from './ui/home';
+import { preloadArt } from './assets/art';
 import { MapScreen, GameScreen, levelIntro, PlayNav } from './ui/play';
 
 declare global {
@@ -64,6 +65,8 @@ async function boot() {
   try {
     await (document as any).fonts?.load?.('700 16px Rubik');
   } catch {}
+  await setProgress(0.2);
+  await preloadArt();
   await setProgress(0.25);
   homeViewMod = await import('./home/engine');
   await setProgress(0.45);

@@ -1,6 +1,7 @@
 // DOM helpers, SVG icon set, modals, sheets, toasts, flying reward icons, confetti and the builder character.
 import { sfx } from '../core/audio';
 import { FLUENT } from './fluent';
+import { ART, yosef, Mood } from '../assets/art';
 
 type Child = Node | string | number | null | undefined | false;
 
@@ -88,34 +89,32 @@ export const ICON = {
   play: () => `<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>`,
 };
 
-export function icon(name: keyof typeof ICON): HTMLElement {
-  return svg(ICON[name]());
+/** UI icon names that use the illustrated art instead of the vector fallback. */
+const ICON_ART: Record<string, string> = {
+  coin: 'ui_coin', star: 'ui_star', diamond: 'ui_diamond', gear: 'ui_gear', tasks: 'ui_tasks', gift: 'ui_gift',
+  target: 'ui_target', brush: 'ui_brush', sofa: 'ui_sofa', map: 'ui_map', home: 'ui_home', hammer: 'ui_hammer',
+  broom: 'ui_broom', shuffle: 'ui_shuffle', lock: 'ui_lock', roof: 'ui_roof', pause: 'ui_pause', sound: 'ui_sound',
+  rocket: 'sp_rocket_v', bomb: 'sp_bomb', rainbow: 'sp_rainbow', plus5: 'r_hourglass', chest: 'ui_chest',
+  trophy: 'ui_trophy', wheel: 'r_wheel', coinbag: 'r_coinbag', coinstack: 'r_coinstack', treasure: 'r_chest_open',
+  diamonds: 'r_diamonds', crown: 'r_crown', wand: 'r_wand', toolbox: 'r_toolbox', paint: 'r_paint', helmet: 'r_helmet',
+  giftbox: 'r_giftbox', sparkle: 'r_sparkle', sprout: 'r_sprout', bricks: 'r_bricks', drill: 'r_drill', saw: 'r_saw',
+};
+
+export type IconName = keyof typeof ICON | 'chest' | 'trophy' | 'wheel' | 'coinbag' | 'coinstack' | 'treasure' | 'diamonds' | 'crown' | 'wand' | 'toolbox' | 'paint' | 'helmet' | 'giftbox' | 'sparkle' | 'sprout' | 'bricks' | 'drill' | 'saw';
+
+export function icon(name: IconName): HTMLElement {
+  const art = ICON_ART[name];
+  if (art && ART[art]) return svg(`<svg viewBox="0 0 100 100" class="art-icon"><image href="${ART[art]}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet"/></svg>`);
+  return svg((ICON as any)[name]());
 }
 
 // ------------------------------------------------------------------ builder character (friendly contractor)
 
-export function builderSvg(): string {
-  return `<svg viewBox="0 0 120 140">
-  <defs><radialGradient id="bsk" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#ffe0c4"/><stop offset="1" stop-color="#f0b98f"/></radialGradient>
-  <linearGradient id="bhe" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#f2a51a"/></linearGradient>
-  <linearGradient id="bsh" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4f86d8"/><stop offset="1" stop-color="#2f5ea8"/></linearGradient></defs>
-  <path d="M18 140c2-28 18-42 42-42s40 14 42 42z" fill="url(#bsh)" stroke="#1f3f78" stroke-width="3"/>
-  <path d="M44 100l16 18 16-18" fill="#fff" stroke="#1f3f78" stroke-width="2.5"/>
-  <rect x="38" y="112" width="44" height="28" rx="4" fill="#ff9a2e" stroke="#a4520e" stroke-width="2.5"/>
-  <path d="M46 120h28" stroke="#ffe066" stroke-width="4"/>
-  <ellipse cx="60" cy="66" rx="30" ry="33" fill="url(#bsk)" stroke="#b07850" stroke-width="2.5"/>
-  <path d="M33 72c2 20 14 30 27 30s25-10 27-30c-6 8-14 10-27 10s-21-2-27-10z" fill="#6b4a32" stroke="#3e2a1c" stroke-width="2.5"/>
-  <path d="M48 80c6 4 18 4 24 0" stroke="#3e2a1c" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <ellipse cx="48" cy="62" rx="4.5" ry="5.5" fill="#2a1a10"/><ellipse cx="72" cy="62" rx="4.5" ry="5.5" fill="#2a1a10"/>
-  <circle cx="49.5" cy="60" r="1.6" fill="#fff"/><circle cx="73.5" cy="60" r="1.6" fill="#fff"/>
-  <path d="M41 52q7-5 14 0M65 52q7-5 14 0" stroke="#3e2a1c" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <ellipse cx="60" cy="72" rx="5" ry="4" fill="#e89c78"/>
-  <circle cx="40" cy="72" r="5" fill="#ff9a8a" opacity=".45"/><circle cx="80" cy="72" r="5" fill="#ff9a8a" opacity=".45"/>
-  <path d="M26 46c0-22 14-34 34-34s34 12 34 34z" fill="url(#bhe)" stroke="#b57a1c" stroke-width="3"/>
-  <rect x="20" y="42" width="80" height="9" rx="4.5" fill="#ffcf3f" stroke="#b57a1c" stroke-width="3"/>
-  <path d="M54 14h12v28H54z" fill="#ffe680" stroke="#b57a1c" stroke-width="2.5"/>
-  </svg>`;
+export function builderSvg(mood?: Mood): string {
+  const m: Mood = mood || FRIENDLY[Math.floor(Math.random() * FRIENDLY.length)];
+  return `<img class="yosef-img" src="${yosef(m)}" alt="" draggable="false">`;
 }
+const FRIENDLY: Mood[] = ['smile', 'thumbs', 'point', 'laugh', 'wink'];
 
 // ------------------------------------------------------------------ overlays
 
@@ -245,8 +244,8 @@ export function dismissSpeeches() {
   speeches.clear();
 }
 
-export function speech(text: string, opts: { title?: string; onDone?: () => void; bottom?: number } = {}) {
-  const el = h('div', { class: 'speech' }, h('div', { class: 'avatar', html: builderSvg() }), h('div', { class: 'text' }, h('b', {}, opts.title || 'יוסף הקבלן'), text));
+export function speech(text: string, opts: { title?: string; onDone?: () => void; bottom?: number; mood?: Mood } = {}) {
+  const el = h('div', { class: 'speech' }, h('div', { class: 'avatar', html: builderSvg(opts.mood) }), h('div', { class: 'text' }, h('b', {}, opts.title || 'יוסף הקבלן'), text));
   if (opts.bottom !== undefined) el.style.bottom = opts.bottom + 'px';
   overlay().appendChild(el);
   let done = false;

@@ -6,6 +6,7 @@ import { getLevel, MAX_LEVEL, CHAPTERS, chapterOf, LevelDef } from '../data/leve
 import { Match3Game, GoalState } from '../match3/game';
 import { goalIcon } from '../match3/sprites';
 import { h, icon, modal, toast, confetti, builderSvg, hasModal, closeTopModal, fluent } from './dom';
+import { sprite } from '../assets/art';
 import { topbar, disposeTopbar } from './topbar';
 import { openSettings, openShop, rewardRow, flyReward, BOOSTER_NAMES, boosterIcon } from './panels';
 
@@ -67,7 +68,7 @@ export class MapScreen {
     svgEl.innerHTML = `<path d="${d}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#e8d3a6" stroke-width="16" stroke-dasharray="2 18" stroke-linecap="round"/>`;
     inner.appendChild(svgEl);
     // chapter banners & decorations
-    const decos = ['deciduous-tree', 'tulip', 'evergreen-tree', 'house-with-garden', 'sunflower', 'fountain', 'palm-tree', 'lemon', 'potted-plant', 'herb', 'cherry-blossom', 'mushroom', 'butterfly', 'bouquet', 'national-park', 'grapes', 'cactus', 'bird'];
+    const decos = ['d_oak', 'd_flowerbed', 'd_cypress', 'd_birdhouse', 'd_palm', 'd_fountain', 'd_bush', 'd_lemon', 'd_plant', 'd_bench', 'd_butterfly', 'd_lamp', 'd_rock', 'd_mailbox', 'd_fence', 'r_sprout'];
     for (const ch of CHAPTERS) {
       if (ch.from > shownMax) break;
       const p = pos(ch.from);
@@ -76,7 +77,7 @@ export class MapScreen {
     for (let n = 2; n <= shownMax; n += 3) {
       const p = pos(n);
       const side = p.x > W / 2 ? -1 : 1;
-      inner.appendChild(h('div', { class: 'map-deco', style: { left: Math.max(4, Math.min(W - 50, p.x + side * (W * 0.32))) + 'px', top: p.y - 30 + 'px' } }, fluent(decos[n % decos.length], 46)));
+      inner.appendChild(h('div', { class: 'map-deco', style: { left: Math.max(4, Math.min(W - 50, p.x + side * (W * 0.32))) + 'px', top: p.y - 30 + 'px' } }, sprite(decos[n % decos.length], 54)));
     }
     for (let n = 1; n <= shownMax; n++) {
       const p = pos(n);
@@ -283,7 +284,7 @@ export class GameScreen {
 
   private showHint(text: string) {
     if (!this.el.isConnected) return;
-    const el = h('div', { class: 'level-hint', onclick: () => el.remove() }, h('div', { class: 'avatar', html: builderSvg() }), h('div', { class: 'text' }, text));
+    const el = h('div', { class: 'level-hint', onclick: () => el.remove() }, h('div', { class: 'avatar', html: builderSvg('point') }), h('div', { class: 'text' }, text));
     this.el.appendChild(el);
     setTimeout(() => el.remove(), 6500);
   }
@@ -531,7 +532,7 @@ export class GameScreen {
       title: 'השלב נכשל',
       color: 'red',
       closable: false,
-      body: [h('div', { style: { width: '100px', height: '116px', margin: '0 auto' }, html: builderSvg() }), h('p', { class: 'center', style: { fontWeight: '700' } }, 'לא נורא! כל ניסיון מקרב אותך להצלחה.')],
+      body: [h('div', { style: { width: '100px', height: '116px', margin: '0 auto' }, html: builderSvg('sad') }), h('p', { class: 'center', style: { fontWeight: '700' } }, 'לא נורא! כל ניסיון מקרב אותך להצלחה.')],
       foot: [
         h('button', { class: 'btn gray', onclick: () => {
           m.close();

@@ -2,7 +2,8 @@
 import { store } from '../core/state';
 import { sfx } from '../core/audio';
 import { DAILY_GIFTS, dailyStatus, claimDaily, ensureMissions, MISSION_DEFS, claimMission, roomName } from '../core/economy';
-import { h, icon, modal, toast, flyIcons, confetti, ICON, fluent } from './dom';
+import { h, icon, modal, toast, flyIcons, confetti, ICON, fluent, IconName } from './dom';
+import { ART } from '../assets/art';
 import { RoomId } from '../data/house';
 
 const center = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
@@ -100,7 +101,8 @@ export function openSettings(opts: { onReset?: () => void; inGame?: boolean } = 
           location.reload();
         }, 'red');
       } }, 'איפוס התקדמות'),
-      h('p', { class: 'muted center', style: { margin: '12px 0 0', fontSize: '13px' } }, 'עולם הבית · גרסה 1.0 · ההתקדמות נשמרת אוטומטית במכשיר'),
+      h('p', { class: 'muted center', style: { margin: '12px 0 0', fontSize: '13px' } }, 'עולם הבית · גרסה 1.1 · ההתקדמות נשמרת אוטומטית במכשיר'),
+      h('p', { class: 'muted center', style: { margin: '4px 0 0', fontSize: '12px', direction: 'ltr' } }, 'Music: "12 Mornings" by Audionautix.com (CC BY 4.0)'),
     );
   }
   return modal({ title: 'הגדרות', color: 'blue', body });
@@ -170,14 +172,14 @@ export function openMissions(onChange: () => void) {
 
 // ------------------------------------------------------------------ shop / exchange
 
-const OFFERS: { id: string; give: { coins?: number; boosters?: Record<string, number> }; cost: number; title: string; ico: keyof typeof ICON }[] = [
-  { id: 'c1', give: { coins: 600 }, cost: 6, title: 'שק מטבעות', ico: 'coin' },
-  { id: 'c2', give: { coins: 2200 }, cost: 20, title: 'ארגז מטבעות', ico: 'coin' },
-  { id: 'c3', give: { coins: 6000 }, cost: 50, title: 'אוצר מטבעות', ico: 'coin' },
+const OFFERS: { id: string; give: { coins?: number; boosters?: Record<string, number> }; cost: number; title: string; ico: IconName }[] = [
+  { id: 'c1', give: { coins: 600 }, cost: 6, title: 'שק מטבעות', ico: 'coinbag' },
+  { id: 'c2', give: { coins: 2200 }, cost: 20, title: 'ערימת מטבעות', ico: 'coinstack' },
+  { id: 'c3', give: { coins: 6000 }, cost: 50, title: 'אוצר מטבעות', ico: 'treasure' },
   { id: 'b1', give: { boosters: { hammer: 3 } }, cost: 12, title: '3 פטישים', ico: 'hammer' },
   { id: 'b2', give: { boosters: { shuffle: 3 } }, cost: 9, title: '3 ערבובים', ico: 'shuffle' },
   { id: 'b3', give: { boosters: { broom: 3 } }, cost: 14, title: '3 מטאטאים', ico: 'broom' },
-  { id: 'b4', give: { boosters: { rocket: 2, bomb: 2, rainbow: 1 } }, cost: 18, title: 'חבילת פתיחה', ico: 'rainbow' },
+  { id: 'b4', give: { boosters: { rocket: 2, bomb: 2, rainbow: 1 } }, cost: 18, title: 'חבילת פתיחה', ico: 'toolbox' },
 ];
 
 export function openShop() {
@@ -230,6 +232,7 @@ export function openChest(room: RoomId, reward: { coins: number; diamonds: numbe
 }
 
 function chestSvg() {
+  if (ART.ui_chest) return `<img src="${ART.ui_chest}" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;animation:wiggle 1.2s infinite;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))">`;
   return `<svg viewBox="0 0 140 120" style="width:100%;height:100%;animation:wiggle 1.2s infinite">
   <defs><linearGradient id="chw" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c47a3a"/><stop offset="1" stop-color="#7a4318"/></linearGradient>
   <linearGradient id="chg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#e0a020"/></linearGradient></defs>

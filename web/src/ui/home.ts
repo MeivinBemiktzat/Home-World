@@ -10,6 +10,7 @@ import { CATALOG, EXTRAS, Price } from '../data/catalog';
 import { ALL_FINISHES, finishMaterial } from '../home/materials';
 import { h, icon, toast, speech, confetti, hasModal, modal, priceTag, builderSvg, fluent } from './dom';
 import { topbar, disposeTopbar } from './topbar';
+import { ART, sprite } from '../assets/art';
 import { openSettings, openDaily, openMissions, openShop, openChest, flyReward, rewardRow, confirmDialog } from './panels';
 
 export interface HomeNav {
@@ -71,6 +72,13 @@ export class HomeScreen {
   constructor(private view: HomeView, private nav: HomeNav) {
     this.el = h('div', { class: 'home-ui' });
     view.onPick = (p) => this.onPick(p);
+    const b = view.builder;
+    b.unlocked = (r) => store.isRoomUnlocked(r);
+    b.onHammerHit = (pos) => {
+      sfx.hammer();
+      view.dustPoof(pos.clone(), 4, 0.5);
+      view.sparkle(pos.clone(), 6, '#ffe9a8', 0.5);
+    };
     store.on('change', () => this.visible && this.mode === 'normal' && this.refreshBadges());
   }
 
@@ -168,7 +176,7 @@ export class HomeScreen {
         return;
       }
       this.goRoom(id);
-    } }, locked ? icon('lock') : fluent(ico, 22), name, prog ? h('span', { class: 'prog' }, prog) : null);
+    } }, locked ? icon('lock') : roomArt(id, ico), name, prog ? h('span', { class: 'prog' }, prog) : null);
     chip.style.pointerEvents = 'auto';
     return chip;
   }
@@ -279,7 +287,7 @@ export class HomeScreen {
     const m = modal({
       title: 'כמעט!',
       color: 'orange',
-      body: [h('div', { style: { width: '110px', height: '128px', margin: '0 auto' }, html: builderSvg() }), h('p', { class: 'center', style: { fontWeight: '700', fontSize: '17px' } }, text)],
+      body: [h('div', { style: { width: '110px', height: '128px', margin: '0 auto' }, html: builderSvg(missingStars > 0 ? 'sweat' : 'coin') }), h('p', { class: 'center', style: { fontWeight: '700', fontSize: '17px' } }, text)],
       foot: [h('button', { class: 'btn big', onclick: () => { m.close(); this.nav.play(); } }, 'לשחק עכשיו')],
     });
   }
@@ -319,6 +327,7 @@ export class HomeScreen {
     }
     this.room = room;
     this.view.setExterior(room === 'garden');
+    this.view.builder.placeIn(room);
     this.completeTask(t);
   }
 
@@ -337,7 +346,7 @@ export class HomeScreen {
       // clean-up tasks: no choice needed
       this.busy = true;
       store.spend({ stars: t.stars });
-      sfx.hammer();
+      await this.yosefBuild(p);
       await this.view.constructSlot(slot, slot.options[0]);
       store.s.slots[slot.id] = { v: slot.options[0] };
       this.completeTask(t);
@@ -355,6 +364,7 @@ export class HomeScreen {
       this.view.house.setSlot(slot, prev.v, keepPlace);
       return;
     }
+    await this.yosefBuild(p);
     sfx.build();
     await this.view.constructSlot(slot, chosen, keepPlace);
     store.s.slots[slot.id] = { v: chosen, ...stripUndef(keepPlace) };
@@ -385,10 +395,17 @@ export class HomeScreen {
     this.busy = true;
     store.s.finishes[fs.id] = chosen;
     if (!store.s.owned.includes(chosen)) store.s.owned.push(chosen);
-    sfx.build();
     const r = ROOM_BY_ID[room];
+    if (!['facade', 'frames', 'roof'].includes(fs.id)) await this.yosefBuild(new THREE.Vector3(r.focus[0], 0.6, r.focus[2]), 1.2);
+    sfx.build();
     this.view.sparkle(new THREE.Vector3(r.focus[0], 1.2, r.focus[2]), 70, '#fff3b0', 5);
     this.completeTask(t);
+  }
+
+  /** Yosef walks over to the spot and hammers (never longer than a few seconds). */
+  private yosefBuild(target: THREE.Vector3, dur = 1.5) {
+    const b = this.view.builder;
+    return Promise.race([b.build(target, dur), sleepMs(dur * 1000 + 2600)]);
   }
 
   private completeTask(t: TaskDef) {
@@ -401,6 +418,7 @@ export class HomeScreen {
     flyReward({ coins: t.reward.coins, diamonds: t.reward.diamonds }, { x: window.innerWidth / 2, y: window.innerHeight * 0.45 });
     this.busy = false;
     this.render();
+    this.view.builder.cheer();
     const after = () => {
       const chest = chestForRoom(t.room);
       if (chest) {
@@ -411,7 +429,7 @@ export class HomeScreen {
         });
       }
     };
-    speech(t.say || BUILDER_LINES[Math.floor(Math.random() * BUILDER_LINES.length)], { onDone: after });
+    speech(t.say || BUILDER_LINES[Math.floor(Math.random() * BUILDER_LINES.length)], { onDone: after, mood: (['proud', 'cheer', 'clap', 'thumbs'] as const)[Math.floor(Math.random() * 4)] });
   }
 
   private houseComplete() {
@@ -670,7 +688,7 @@ export class HomeScreen {
     if (!p || this.mode !== 'normal' || this.busy || hasModal()) return;
     if (p.kind === 'builder') {
       this.view.builder.wave();
-      speech(BUILDER_TIPS[Math.floor(Math.random() * BUILDER_TIPS.length)]);
+      speech(BUILDER_TIPS[Math.floor(Math.random() * BUILDER_TIPS.length)], { mood: (['wave', 'wink', 'plans', 'laugh'] as const)[Math.floor(Math.random() * 4)] });
       return;
     }
     if (p.kind === 'slot') {
@@ -766,11 +784,20 @@ export class HomeScreen {
     store.commit();
     const lines = ['שלום! אני יוסף הקבלן. ירשת בית ישן – ויחד נהפוך אותו לבית חלומות!', 'שחק בשלבים כדי להרוויח כוכבים ומטבעות, ואז השתמש בהם למשימות השיפוץ.', 'בוא נתחיל: לחץ על הסימון מעל הגרוטאות כדי לפנות אותן!'];
     let i = 0;
+    this.view.builder.placeIn('living');
+    setTimeout(() => this.view.builder.wave(2.2), 500);
+    const moods = ['wave', 'coin', 'point'] as const;
     const next = () => {
-      if (i < lines.length) speech(lines[i++], { onDone: next });
+      if (i < lines.length) speech(lines[i], { onDone: next, mood: moods[i++] });
     };
     setTimeout(next, 600);
   }
+}
+
+const ROOM_ART: Record<string, string> = { house: 'ui_home', living: 'room_living', kitchen: 'room_kitchen', bedroom: 'room_bedroom', bathroom: 'room_bathroom', study: 'room_study', garden: 'd_oak' };
+function roomArt(id: RoomId | 'house', fallback: string) {
+  const n = ROOM_ART[id];
+  return n && ART[n] ? sprite(n, 26) : fluent(fallback, 22);
 }
 
 function decorPrice(p: Price): Price {

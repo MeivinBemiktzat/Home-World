@@ -87,6 +87,11 @@ export class HomeView {
     this.scene.add(this.builder.root);
     this.builder.homeRoom = () => this.focusRoom;
     this.builder.isFree = (x, z) => this.isFloorFree(x, z);
+    this.builder.camera = this.camera;
+    this.builder.onTeleport = (from, to) => {
+      this.dustPoof(from.clone().setY(from.y + 0.3), 10, 1);
+      this.dustPoof(to.clone().setY(to.y + 0.3), 14, 1.2);
+    };
     const ringGeo = new THREE.RingGeometry(0.9, 1.0, 48);
     ringGeo.rotateX(-Math.PI / 2);
     this.selRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.9, depthWrite: false }));

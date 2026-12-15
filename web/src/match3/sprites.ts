@@ -1,8 +1,11 @@
+import { spriteCanvas } from '../assets/art';
 // Pre-rendered high-resolution sprites for pieces, specials and blockers (drawn once per cell size).
 import { shade } from '../core/util';
 
 export const COLOR_HEX = ['#ff3b4f', '#2f8cff', '#34c759', '#ffcc22', '#a95cff', '#ff8a1e'];
-export const COLOR_NAMES = ['אדום', 'כחול', 'ירוק', 'צהוב', 'סגול', 'כתום'];
+export const COLOR_NAMES = ['תפוחים', 'טיפות', 'עלים', 'כוכבים', 'יהלומים', 'כדורים'];
+/** illustrated sprite for each piece colour */
+export const PIECE_ART = ['p_apple', 'p_drop', 'p_leaf', 'p_star', 'p_gem', 'p_orange'];
 
 export type SpecialKind = 'none' | 'rowRocket' | 'colRocket' | 'bomb' | 'rainbow' | 'plane';
 
@@ -436,16 +439,22 @@ export class SpriteSet {
   box: HTMLCanvasElement[] = [];
   ice: HTMLCanvasElement[] = [];
   dust: HTMLCanvasElement[] = [];
+  tileLight: HTMLCanvasElement | null;
+  tileDark: HTMLCanvasElement | null;
   constructor(public size: number) {
-    for (let i = 0; i < 6; i++) this.pieces.push(piece(i, size));
-    this.rowRocket = rocket(size, false);
-    this.colRocket = rocket(size, true);
-    this.bomb = bomb(size);
-    this.rainbow = rainbow(size);
-    this.plane = plane(size);
-    for (let l = 1; l <= 3; l++) this.box.push(boxSprite(size, l));
-    for (let l = 1; l <= 2; l++) this.ice.push(iceSprite(size, l));
-    for (let l = 1; l <= 2; l++) this.dust.push(dustSprite(size, l));
+    // illustrated art when available, procedural drawing as a fallback
+    const A = (n: string, k: number, fb: () => HTMLCanvasElement) => spriteCanvas(n, size, k) || fb();
+    for (let i = 0; i < 6; i++) this.pieces.push(A(PIECE_ART[i], 0.86, () => piece(i, size)));
+    this.rowRocket = A('sp_rocket_h', 0.9, () => rocket(size, false));
+    this.colRocket = A('sp_rocket_v', 0.9, () => rocket(size, true));
+    this.bomb = A('sp_bomb', 0.9, () => bomb(size));
+    this.rainbow = A('sp_rainbow', 0.88, () => rainbow(size));
+    this.plane = A('sp_plane', 0.86, () => plane(size));
+    for (let l = 1; l <= 3; l++) this.box.push(A('b_box' + l, 0.98, () => boxSprite(size, l)));
+    for (let l = 1; l <= 2; l++) this.ice.push(A('b_ice' + l, 1.0, () => iceSprite(size, l)));
+    for (let l = 1; l <= 2; l++) this.dust.push(A('b_dust' + l, 0.96, () => dustSprite(size, l)));
+    this.tileLight = spriteCanvas('tile_light', size, 1);
+    this.tileDark = spriteCanvas('tile_dark', size, 1);
   }
   special(k: SpecialKind) {
     switch (k) {
@@ -472,7 +481,10 @@ export function goalIcon(kind: string, color = 0): string {
   if (u) return u;
   const s = 96;
   let c: HTMLCanvasElement;
-  if (kind === 'color') c = piece(color, s);
+  const art = kind === 'color' ? PIECE_ART[color] : ({ box: 'b_box1', ice: 'b_ice2', dust: 'b_dust1', rocket: 'sp_rocket_h', bomb: 'sp_bomb', rainbow: 'sp_rainbow', plane: 'sp_plane' } as Record<string, string>)[kind];
+  const pre = art ? spriteCanvas(art, s, 0.95) : null;
+  if (pre) c = pre;
+  else if (kind === 'color') c = piece(color, s);
   else if (kind === 'box') c = boxSprite(s, 1);
   else if (kind === 'ice') c = iceSprite(s, 2);
   else if (kind === 'dust') c = dustSprite(s, 1);

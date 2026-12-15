@@ -1823,3 +1823,22 @@ img.fluent {
     transform: none;
   }
 }
+
+/* Yosef's expression images */
+.yosef-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.speech .avatar .yosef-img {
+  animation: yosef-bob 1.6s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+@keyframes yosef-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-3px) rotate(-2deg); }
+}
