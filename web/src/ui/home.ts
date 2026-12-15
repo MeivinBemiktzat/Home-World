@@ -684,7 +684,7 @@ export class HomeScreen {
       }
       if (!this.slotEditable(slot)) return;
     }
-    this.editObject(p);
+    this.editObject(p as { kind: 'slot' | 'extra'; id: string });
   }
 
   private editObject(p: { kind: 'slot' | 'extra'; id: string }) {
