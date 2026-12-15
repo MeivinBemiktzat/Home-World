@@ -13,6 +13,7 @@ import { nextFrame } from './core/util';
 import { closeTopModal, closeAllModals, hasModal, dismissSpeeches } from './ui/dom';
 import { HomeScreen } from './ui/home';
 import { preloadArt } from './assets/art';
+import { applyHouse, houseInfo } from './data/houses';
 import { playBonus, bonusBack, bonusPause } from './bonus';
 import { MapScreen, GameScreen, levelIntro, PlayNav } from './ui/play';
 
@@ -61,6 +62,7 @@ const nav: PlayNav = {
 async function boot() {
   await setProgress(0.05);
   store.load();
+  applyHouse(store.s.house);
   ensureMissions();
   await setProgress(0.15);
   try {
@@ -74,9 +76,8 @@ async function boot() {
   const canvas = document.getElementById('home-canvas') as HTMLCanvasElement;
   const view = new homeViewMod.HomeView(canvas);
   await setProgress(0.6);
-  view.house.buildShell(store.s.finishes, store.isTaskDone('s0'));
   await setProgress(0.75);
-  view.house.syncAll(store.s);
+  view.loadHouse(houseInfo(store.s.house).theme, store.s, store.isStudyBuilt());
   await setProgress(0.88);
   view.setExterior(false);
   view.focus('house', true);

@@ -4,12 +4,21 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Builder } from './builder';
+import type { SkyId, HouseTheme } from '../data/houses';
 import { CATALOG } from '../data/catalog';
 import { House, GROUND_Y, buildItem } from './house';
 import { ROOM_BY_ID, RoomId, SLOT_BY_ID, SlotDef } from '../data/house';
 import { radialGlow, setTextureQuality } from './textures';
 import { ease, clamp } from '../core/util';
 import { store } from '../core/state';
+
+const SKY_PRESETS: Record<SkyId, { top: string; mid: string; bottom: string; fog: string; sun: string; sunI: number; sunPos: [number, number, number]; hemiSky: string; hemiGround: string }> = {
+  day: { top: '#5a9fe0', mid: '#a9d4f5', bottom: '#f3ead8', fog: '#cfe3f2', sun: '#fff1dc', sunI: 2.6, sunPos: [14, 22, 12], hemiSky: '#d6ecff', hemiGround: '#8c7a5c' },
+  morning: { top: '#6fa8e8', mid: '#cfe2f2', bottom: '#fbe7d0', fog: '#e3e6ea', sun: '#ffe6c8', sunI: 2.4, sunPos: [20, 14, 16], hemiSky: '#e6eefc', hemiGround: '#8c7a5c' },
+  golden: { top: '#5b8fd0', mid: '#f3cf9a', bottom: '#f7d9a8', fog: '#f0d6ae', sun: '#ffd29a', sunI: 2.7, sunPos: [-16, 12, 14], hemiSky: '#ffe9c8', hemiGround: '#8a6e52' },
+  sunset: { top: '#3d5a9c', mid: '#f19a6a', bottom: '#f6c08a', fog: '#e8b58e', sun: '#ffb27a', sunI: 2.5, sunPos: [-20, 9, 10], hemiSky: '#ffd9c0', hemiGround: '#7a5a4a' },
+  clear: { top: '#2f86e0', mid: '#8cc8f2', bottom: '#eaf2f6', fog: '#cfe6f6', sun: '#ffffff', sunI: 2.8, sunPos: [10, 26, 8], hemiSky: '#dcefff', hemiGround: '#8c7a5c' },
+};
 
 export type Pick = { kind: 'slot'; id: string } | { kind: 'extra'; id: string } | { kind: 'builder'; id: string } | null;
 
@@ -30,6 +39,7 @@ export class HomeView {
   builder = new Builder();
   sun!: THREE.DirectionalLight;
   hemi!: THREE.HemisphereLight;
+  private skyMat!: THREE.ShaderMaterial;
   lampPool: THREE.PointLight[] = [];
   active = false;
   private raf = 0;
@@ -109,6 +119,35 @@ export class HomeView {
     this.thumbScene.add(tl);
   }
 
+  /** Shows a house: landscape, sky, shell, furniture and decor. */
+  loadHouse(theme: HouseTheme, state: { slots: Record<string, { v: string; x?: number; z?: number; r?: number }>; finishes: Record<string, string>; extras: { uid: string; item: string; room: RoomId; x: number; z: number; r: number }[] }, studyBuilt: boolean) {
+    this.select(null);
+    for (const uid of [...this.house.extraObjects.keys()]) this.house.removeExtra(uid);
+    this.house.clearSlots();
+    this.house.theme = theme;
+    this.applySky(theme.sky);
+    this.house.buildShell(state.finishes, studyBuilt);
+    this.house.syncAll(state);
+    this.builder.studyBuilt = studyBuilt;
+    this.builder.placeIn('living');
+  }
+
+  /** Sky colours, fog and sunlight for a house's location / time of day. */
+  applySky(id: SkyId) {
+    const p = SKY_PRESETS[id] || SKY_PRESETS.day;
+    const u = this.skyMat.uniforms;
+    u.top.value.set(p.top);
+    u.mid.value.set(p.mid);
+    u.bottom.value.set(p.bottom);
+    u.sunDir.value.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]).normalize();
+    (this.scene.fog as THREE.Fog).color.set(p.fog);
+    this.sun.color.set(p.sun);
+    this.sun.intensity = p.sunI;
+    this.sun.position.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]);
+    this.hemi.color.set(p.hemiSky);
+    this.hemi.groundColor.set(p.hemiGround);
+  }
+
   private setupEnvironment() {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -132,6 +171,7 @@ export class HomeView {
         float s = max(dot(vDir, sunDir), 0.0); c += vec3(1.0,0.9,0.7) * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.25);
         gl_FragColor = vec4(c, 1.0); }`,
     });
+    this.skyMat = skyMat;
     const sky = new THREE.Mesh(skyGeo, skyMat);
     sky.renderOrder = -1;
     this.scene.add(sky);

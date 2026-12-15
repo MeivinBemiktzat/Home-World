@@ -64,13 +64,44 @@ function scoreStars(moves: number): [number, number, number] {
   return [1, moves * 260, moves * 420];
 }
 
+export const MAX_LEVEL = 1000;
+
+/** 0 = normal, 1 = hard (every 10th level), 2 = super hard (every 50th level). */
+export function levelTier(n: number): 0 | 1 | 2 {
+  if (n < 20) return 0;
+  if (n % 50 === 0) return 2;
+  if (n % 10 === 0) return 1;
+  return 0;
+}
+
+/** Overall difficulty 0..1 across the 1000 levels (eases in, keeps rising). */
+export function difficulty(n: number) {
+  const x = Math.min(1, Math.max(0, (n - 12) / 988));
+  return Math.pow(x, 0.8);
+}
+
+/** Extra silhouettes for later levels. */
+const SHAPES2: string[][] = [
+  ['..... .....'.slice(1, 10), '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.... ....'],
+  [' .. . .. ', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........'],
+  ['.........', '.........', '.........', '...   ...', '...   ...', '.........', '.........', '.........', '.........'],
+  ['.........', '.........', '. ..... .', '.........', '.........', '.........', '. ..... .', '.........', '.........'],
+  ['  .....  ', ' ....... ', '.........', '.........', '... . ...', '.........', '.........', ' ....... ', '  .....  '],
+  ['.........', '.........', '.........', '.........', '.... ....', '.........', '.........', '.........', '.........'],
+  ['....  ....'.slice(0, 9), '.........', '.........', ' ....... ', ' ....... ', '.........', '.........', '.........', '.........'],
+  ['........', '........', '..    ..', '........', '........', '..    ..', '........', '........'].map((r) => r.replace('    ', '.  .')),
+  [' ....... ', ' ....... ', '.........', '.........', '.........', '.........', '.........', ' ....... ', ' ....... '],
+  ['.........', '.... ....', '.........', '.........', '.. ... ..', '.........', '.........', '.... ....', '.........'],
+];
+
 function generate(n: number): LevelDef {
   const r = mulberry32(n * 7919 + 13);
-  const shape = SHAPES[(n * 7 + Math.floor(n / 3)) % SHAPES.length].map((s) => s.split(''));
+  const d = difficulty(n);
+  const tier = levelTier(n);
+  const pool = n > 120 ? SHAPES.concat(SHAPES2) : SHAPES;
+  const shape = pool[(n * 7 + Math.floor(n / 3)) % pool.length].map((s) => s.split(''));
   const rows = shape.length, cols = shape[0].length;
-  const tier = Math.min(1, n / 160);
-  const colors = n < 25 ? 5 : r() < 0.25 + tier * 0.4 ? 6 : 5;
-  const kind = n % 6;
+  const colors = n < 25 ? 5 : r() < 0.2 + d * 0.65 + tier * 0.1 ? 6 : 5;
   const setSym = (rr: number, cc: number, ch: string) => {
     if (shape[rr][cc] === ' ') return;
     shape[rr][cc] = ch;
@@ -78,32 +109,53 @@ function generate(n: number): LevelDef {
     if (shape[rr][mc] !== ' ') shape[rr][mc] = ch;
   };
   const goals: Goal[] = [];
-  // obstacles
-  const boxLayers = n < 40 ? 'b' : n < 90 ? (r() < 0.5 ? 'B' : 'b') : r() < 0.4 ? 'C' : 'B';
-  if (kind === 1 || kind === 4) {
-    // stain patches
-    const pattern = randInt(r, 0, 3);
+  // which obstacle families appear: one early, up to all three later
+  const kind = n % 6;
+  let useDust = kind === 1 || kind === 4;
+  let useBox = kind === 2 || kind === 4 || kind === 5;
+  let useIce = kind === 3 || (kind === 5 && n > 30);
+  if (n > 150 && r() < d * 0.8) useDust = true;
+  if (n > 200 && r() < d * 0.7) useBox = true;
+  if (n > 260 && r() < d * 0.6) useIce = true;
+  if (tier && n > 40) {
+    if (!useBox) useBox = true;
+    else if (!useIce) useIce = true;
+  }
+  // layer strength
+  const boxLayers = () => {
+    const x = r();
+    if (n < 40) return 'b';
+    if (x < 0.15 + d * 0.45 + tier * 0.1 && n > 90) return 'C';
+    if (x < 0.5 + d * 0.3) return 'B';
+    return 'b';
+  };
+  const doubleDust = () => n > 60 && r() < 0.3 + d * 0.5;
+  const doubleIce = () => n > 70 && r() < 0.4 + d * 0.5;
+  if (useDust) {
+    const pattern = randInt(r, 0, 4);
     for (let rr = 0; rr < rows; rr++)
       for (let cc = 0; cc < Math.ceil(cols / 2); cc++) {
         const inner = rr > 1 && rr < rows - 2 && cc > 0;
-        const p = pattern === 0 ? inner && (rr + cc) % 2 === 0 : pattern === 1 ? rr >= rows - 4 : pattern === 2 ? cc < 2 || rr < 2 : inner;
-        if (p && r() < 0.85) setSym(rr, cc, n > 60 && r() < 0.4 ? 'D' : 'd');
+        const p = pattern === 0 ? inner && (rr + cc) % 2 === 0 : pattern === 1 ? rr >= rows - 4 : pattern === 2 ? cc < 2 || rr < 2 : pattern === 3 ? (rr + cc) % 3 !== 0 : inner;
+        if (p && r() < 0.75 + d * 0.2) setSym(rr, cc, doubleDust() ? 'D' : 'd');
       }
   }
-  if (kind === 2 || kind === 4 || kind === 5) {
-    const style = randInt(r, 0, 3);
+  if (useBox) {
+    const style = randInt(r, 0, 4);
+    const L = boxLayers();
     for (let rr = 0; rr < rows; rr++)
       for (let cc = 0; cc < Math.ceil(cols / 2); cc++) {
         if (rr < 2) continue;
-        const p = style === 0 ? rr === rows - 1 || rr === rows - 2 : style === 1 ? cc === Math.floor(cols / 2) - 1 && rr > 2 : style === 2 ? (rr === 4 || rr === 5) && cc > 0 : (rr + cc) % 3 === 0 && rr > 3;
-        if (p && shape[rr][cc] === '.') setSym(rr, cc, boxLayers);
+        const p = style === 0 ? rr === rows - 1 || rr === rows - 2 : style === 1 ? cc === Math.floor(cols / 2) - 1 && rr > 2 : style === 2 ? (rr === 4 || rr === 5) && cc > 0 : style === 3 ? (cc === 0 || cc === 1) && rr > 3 : (rr + cc) % 3 === 0 && rr > 3;
+        if (p && shape[rr][cc] === '.') setSym(rr, cc, L);
       }
   }
-  if (kind === 3 || (kind === 5 && n > 30)) {
+  if (useIce) {
+    const style = randInt(r, 0, 2);
     for (let rr = 0; rr < rows; rr++)
       for (let cc = 0; cc < Math.ceil(cols / 2); cc++) {
-        const p = (rr === 2 || rr === rows - 3) && cc > 0;
-        if (p && shape[rr][cc] === '.' && r() < 0.9) setSym(rr, cc, n > 70 && r() < 0.5 ? 'I' : 'i');
+        const p = style === 0 ? (rr === 2 || rr === rows - 3) && cc > 0 : style === 1 ? rr > 1 && rr < rows - 2 && (cc === 1 || cc === 3) : rr % 2 === 1 && cc > 0 && rr > 1;
+        if (p && shape[rr][cc] === '.' && r() < 0.85) setSym(rr, cc, doubleIce() ? 'I' : 'i');
       }
   }
   const layout = shape.map((s) => s.join(''));
@@ -113,23 +165,30 @@ function generate(n: number): LevelDef {
   if (nDust) goals.push({ type: 'dust', count: nDust });
   if (nBox) goals.push({ type: 'box', count: nBox });
   if (nIce) goals.push({ type: 'ice', count: nIce });
-  if (goals.length < 2) {
+  const maxGoals = n > 300 && r() < d ? 3 : 2;
+  if (goals.length < maxGoals) {
     const c1 = randInt(r, 0, colors - 1);
-    const count = 18 + Math.floor(n * 0.25) + randInt(r, 0, 10);
-    goals.push({ type: 'color', color: c1, count: Math.min(count, 60) });
-    if (goals.length < 2 && r() < 0.6) {
+    const count = Math.min(70, 18 + Math.floor(n * 0.03) + Math.round(d * 26) + randInt(r, 0, 10));
+    goals.push({ type: 'color', color: c1, count });
+    if (goals.length < maxGoals && r() < 0.55 + d * 0.3) {
       let c2 = randInt(r, 0, colors - 1);
       if (c2 === c1) c2 = (c1 + 1) % colors;
-      goals.push({ type: 'color', color: c2, count: Math.min(count - 4, 55) });
+      goals.push({ type: 'color', color: c2, count: Math.max(12, count - 6) });
     }
   }
-  const obstacleLoad = nDust * 0.35 + nBox * 0.6 + nIce * 0.5;
-  let moves = Math.round(18 + obstacleLoad * 0.35 + goals.filter((g) => g.type === 'color').reduce((a, g) => a + g.count, 0) * 0.17 - tier * 4);
-  moves = Math.max(16, Math.min(38, moves));
+  // effort: multi-layer obstacles count more
+  const layers = (chars: Record<string, number>) => layout.join('').split('').reduce((a, ch) => a + (chars[ch] || 0), 0);
+  const load = layers({ d: 0.35, D: 0.6, b: 0.6, B: 1.0, C: 1.4, i: 0.5, I: 0.85 });
+  const colorSum = goals.filter((g) => g.type === 'color').reduce((a, g) => a + g.count, 0);
+  const sixFactor = colors === 6 ? 1.12 : 1;
+  let moves = (18 + load * 0.34 + colorSum * 0.17 * sixFactor) * (1 - d * 0.24);
+  if (tier === 1) moves *= 0.88;
+  if (tier === 2) moves *= 0.8;
+  // never below what is reasonably possible
+  const floor = 12 + load * 0.2 + colorSum * 0.1;
+  moves = Math.round(Math.max(floor, Math.min(40, moves)));
   return { id: n, layout, colors, moves, goals, stars: scoreStars(moves) };
 }
-
-export const MAX_LEVEL = 300;
 
 const cache = new Map<number, LevelDef>();
 export function getLevel(n: number): LevelDef {
@@ -144,23 +203,15 @@ export function getLevel(n: number): LevelDef {
   return l;
 }
 
-export const CHAPTERS = [
-  { from: 1, name: 'ראשית הדרך', color: '#7cc576' },
-  { from: 21, name: 'עמק הפרחים', color: '#f2a65a' },
-  { from: 41, name: 'גבעת הזיתים', color: '#8fb55a' },
-  { from: 61, name: 'נחל הצלולים', color: '#5ab0d6' },
-  { from: 81, name: 'כרם הענבים', color: '#a275c9' },
-  { from: 101, name: 'שדות החיטה', color: '#e0b84a' },
-  { from: 121, name: 'יער האלונים', color: '#5f9a54' },
-  { from: 141, name: 'מפרץ הצדפים', color: '#4fb3c4' },
-  { from: 161, name: 'הר האורנים', color: '#6c8f6a' },
-  { from: 181, name: 'עמק השקמים', color: '#d08a5a' },
-  { from: 201, name: 'מעיין הזהב', color: '#e6c15a' },
-  { from: 221, name: 'גן התמרים', color: '#b6a15a' },
-  { from: 241, name: 'חוף הזריחה', color: '#f28a6a' },
-  { from: 261, name: 'ארמון השיש', color: '#9aa6c4' },
-  { from: 281, name: 'פסגת הכוכבים', color: '#7a6fd6' },
+const CHAPTER_NAMES = [
+  'ראשית הדרך', 'עמק הפרחים', 'גבעת הזיתים', 'נחל הצלולים', 'כרם הענבים', 'שדות החיטה', 'יער האלונים', 'מפרץ הצדפים', 'הר האורנים', 'עמק השקמים',
+  'מעיין הזהב', 'גן התמרים', 'חוף הזריחה', 'ארמון השיש', 'פסגת הכוכבים', 'בקעת הרימונים', 'גבעת הכלניות', 'נווה המדבר', 'מצפה הנשרים', 'שדרת הברושים',
+  'עמק התאנים', 'חורשת האקליפטוס', 'גבעת החרובים', 'נחל השקדים', 'כפר הדבש', 'מישור החמניות', 'צוקי הים', 'מערת הנטיפים', 'אגם הברבורים', 'גשר האבן',
+  'טחנת הרוח', 'מעלה הענן', 'חצר האבנים', 'עמק הירח', 'גבעת הרוח', 'שדה הלבנדר', 'נחל האיילים', 'פרדס התפוזים', 'הר הקשת', 'מגדל השעון',
+  'כיכר המזרקות', 'נמל הסירות', 'יער הארזים', 'מדרון הגפנים', 'עין התכלת', 'שביל הפנסים', 'גבעת הזהב', 'עמק השלווה', 'מצודת האבן', 'כתר ההרים',
 ];
+const CHAPTER_COLORS = ['#7cc576', '#f2a65a', '#8fb55a', '#5ab0d6', '#a275c9', '#e0b84a', '#5f9a54', '#4fb3c4', '#6c8f6a', '#d08a5a', '#e6c15a', '#b6a15a', '#f28a6a', '#9aa6c4', '#7a6fd6'];
+export const CHAPTERS = CHAPTER_NAMES.map((name, i) => ({ from: 1 + i * 20, name, color: CHAPTER_COLORS[i % CHAPTER_COLORS.length] }));
 
 export function chapterOf(n: number) {
   let c = CHAPTERS[0];

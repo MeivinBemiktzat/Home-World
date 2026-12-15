@@ -6,6 +6,8 @@ export interface TopbarOpts {
   onSettings?: () => void;
   onBack?: () => void;
   onShop?: () => void;
+  /** extra small buttons next to the settings gear */
+  extra?: HTMLElement[];
 }
 
 const live = new Set<() => void>();
@@ -22,6 +24,7 @@ export function topbar(o: TopbarOpts = {}) {
     o.onBack ? h('button', { class: 'icon-btn', onclick: o.onBack, 'aria-label': 'חזרה' }, icon('back')) : null,
     starRes, coinRes, diaRes,
     h('div', { class: 'spacer' }),
+    ...(o.extra || []),
     o.onSettings ? h('button', { class: 'icon-btn', onclick: o.onSettings, 'aria-label': 'הגדרות' }, icon('gear')) : null,
   );
   // animated counters

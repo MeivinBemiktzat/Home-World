@@ -123,7 +123,7 @@ const overlay = () => document.getElementById('overlay')!;
 export interface ModalOpts {
   title: string;
   color?: '' | 'green' | 'orange' | 'blue' | 'red';
-  body: (Node | string)[] | Node;
+  body: (Node | string | null)[] | Node;
   foot?: (Node | string)[];
   closable?: boolean;
   onClose?: () => void;
@@ -145,7 +145,7 @@ export function modal(o: ModalOpts) {
   const box = h('div', { class: 'modal', style: o.width ? { width: o.width } : {} },
     h('div', { class: 'modal-head ' + (o.color || '') }, o.title),
     o.closable !== false ? h('button', { class: 'close-x', onclick: close }, icon('close')) : null,
-    h('div', { class: 'modal-body' }, ...(Array.isArray(o.body) ? o.body : [o.body])),
+    h('div', { class: 'modal-body' }, ...(Array.isArray(o.body) ? o.body.filter((x): x is Node | string => x !== null) : [o.body])),
     o.foot ? h('div', { class: 'modal-foot' }, ...o.foot) : null,
   );
   const bd = h('div', { class: 'backdrop' }, box);

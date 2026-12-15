@@ -11,6 +11,10 @@ import { ALL_FINISHES, finishMaterial } from '../home/materials';
 import { h, icon, toast, speech, confetti, hasModal, modal, priceTag, builderSvg, fluent } from './dom';
 import { topbar, disposeTopbar } from './topbar';
 import { ART, sprite } from '../assets/art';
+import { applyHouse, freshHouseState, houseInfo, housePlan, HOUSE_COUNT } from '../data/houses';
+import { MAX_LEVEL } from '../data/levels';
+import { openWheel, openAchievements, openHouses } from './extras';
+import { achievementsReady, specialAvailable } from '../core/extras';
 import { openSettings, openDaily, openMissions, openShop, openChest, flyReward, rewardRow, confirmDialog } from './panels';
 
 export interface HomeNav {
@@ -68,6 +72,8 @@ export class HomeScreen {
   private sheetEl: HTMLElement | null = null;
   private busy = false;
   private badges: Record<string, HTMLElement> = {};
+  /** index of a finished house being visited (read-only tour) */
+  private visiting: number | null = null;
 
   constructor(private view: HomeView, private nav: HomeNav) {
     this.el = h('div', { class: 'home-ui' });
@@ -99,6 +105,7 @@ export class HomeScreen {
   }
 
   hide() {
+    if (this.visiting !== null) this.endVisit(false);
     this.visible = false;
     cancelAnimationFrame(this.raf);
     this.cancelCurrent?.();
@@ -110,6 +117,10 @@ export class HomeScreen {
 
   /** Android back button. Returns true when handled. */
   back(): boolean {
+    if (this.visiting !== null) {
+      this.endVisit();
+      return true;
+    }
     if (this.cancelCurrent) {
       this.cancelCurrent();
       return true;
@@ -128,7 +139,25 @@ export class HomeScreen {
   render() {
     disposeTopbar(this.el.querySelector('.topbar'));
     this.el.replaceChildren();
-    const tb = topbar({ onSettings: () => openSettings(), onShop: () => openShop() });
+    if (this.visiting !== null) return this.renderVisit();
+    const smallBtn = (ic: Parameters<typeof icon>[0], label: string, onclick: () => void, badgeKey?: string) => {
+      const b = h('button', { class: 'icon-btn', onclick, 'aria-label': label, style: { position: 'relative' } }, icon(ic));
+      if (badgeKey) {
+        const badge = h('span', { class: 'badge' });
+        badge.style.display = 'none';
+        b.appendChild(badge);
+        this.badges[badgeKey] = badge;
+      }
+      return b;
+    };
+    const tb = topbar({
+      onSettings: () => openSettings(),
+      onShop: () => openShop(),
+      extra: [
+        smallBtn('trophy', 'הישגים', () => openAchievements(() => this.refreshBadges()), 'ach'),
+        smallBtn('home', 'הבתים שלי', () => openHouses({ onVisit: (i) => this.visit(i) })),
+      ],
+    });
     const roundBtn = (ic: Parameters<typeof icon>[0], label: string, onclick: () => void, badgeKey?: string) => {
       const b = h('button', { class: 'round-btn', onclick, 'aria-label': label }, icon(ic), h('span', { class: 'lbl' }, label));
       if (badgeKey) {
@@ -143,6 +172,7 @@ export class HomeScreen {
       roundBtn('tasks', 'משימות', () => this.openTasks(), 'tasks'),
       roundBtn('gift', 'מתנה', () => openDaily(() => this.refreshBadges()), 'gift'),
       roundBtn('target', 'אתגרים', () => openMissions(() => this.refreshBadges()), 'missions'),
+      roundBtn('wheel', 'גלגל המזל', () => openWheel(() => this.refreshBadges()), 'wheel'),
     );
     const left = h('div', { class: 'side left' },
       roundBtn('brush', 'עיצוב', () => this.openDesign()),
@@ -156,11 +186,14 @@ export class HomeScreen {
       const p = roomProgress(r.id);
       strip.appendChild(this.roomChip(r.id, r.name, `${p.done}/${p.total}`, r.icon));
     }
-    const lvl = Math.min(store.s.maxLevel, 300);
+    const lvl = Math.min(store.s.maxLevel, MAX_LEVEL);
     const play = h('button', { class: 'btn big play-btn', onclick: () => this.nav.play() }, 'שחק', h('small', {}, `שלב ${lvl}`));
     const bottom = h('div', { class: 'bottom-bar' }, play);
-    this.chrome = h('div', { style: { position: 'absolute', inset: '0', pointerEvents: 'none' } }, tb, right, left, strip, bottom);
-    for (const c of Array.from(this.chrome.children) as HTMLElement[]) c.style.pointerEvents = c === strip || c === bottom ? '' : 'auto';
+    const info = houseInfo(store.s.house);
+    const title = h('div', { class: 'house-title' }, `בית ${store.s.house + 1}/${HOUSE_COUNT} · ${info.name}`);
+    const banner = this.nextHouseBanner();
+    this.chrome = h('div', { style: { position: 'absolute', inset: '0', pointerEvents: 'none' } }, tb, title, right, left, strip, bottom, banner);
+    for (const c of Array.from(this.chrome.children) as HTMLElement[]) c.style.pointerEvents = c === strip || c === bottom || c === title ? '' : 'auto';
     tb.style.pointerEvents = 'none';
     this.el.append(this.pinLayer, this.chrome);
     this.refreshBadges();
@@ -203,6 +236,10 @@ export class HomeScreen {
     this.setBadge('gift', dailyStatus().canClaim ? '!' : '');
     const mr = missionsReady();
     this.setBadge('missions', mr ? String(mr) : '');
+    const sp = store.s.wheel.spins;
+    this.setBadge('wheel', sp ? String(sp) : specialAvailable() ? '!' : '');
+    const ar = achievementsReady();
+    this.setBadge('ach', ar ? String(ar) : '');
   }
 
   private setBadge(k: string, text: string) {
@@ -308,7 +345,7 @@ export class HomeScreen {
     this.busy = true;
     store.spend({ stars: t.stars, coins: t.coinsCost });
     const room = t.unlock!;
-    if (room === 'study') {
+    if (room === 'study' && !housePlan(store.s.house).studyPrebuilt) {
       await this.view.focus('study');
       const center = new THREE.Vector3(5.5, 1, -3);
       this.view.dustPoof(center, 30, 4);
@@ -434,11 +471,117 @@ export class HomeScreen {
 
   private houseComplete() {
     confetti(140);
-    modal({
+    store.s.wheel.spins += 2;
+    store.saveNow();
+    const info = houseInfo(store.s.house);
+    const last = store.s.house >= HOUSE_COUNT - 1;
+    const m = modal({
       title: 'הבית הושלם!',
       color: 'green',
-      body: [h('p', { class: 'center', style: { fontWeight: '700', fontSize: '17px' } }, 'מזל טוב! שיפצת את כל הבית מהיסוד. המשך לשחק כדי לצבור מטבעות ולעצב מחדש כל פינה כרצונך.')],
+      body: [
+        h('div', { style: { width: '110px', height: '128px', margin: '0 auto' }, html: builderSvg('proud') }),
+        h('p', { class: 'center', style: { fontWeight: '700', fontSize: '17px' } }, last ? 'מדהים! שיפצת את כל 50 הבתים! אתה הקבלן הגדול ביותר!' : `מזל טוב! סיימת לשפץ את ${info.name}. קיבלת 2 סיבובים בגלגל המזל!`),
+      ],
+      foot: last ? [h('button', { class: 'btn big', onclick: () => m.close() }, 'תודה!')] : [h('button', { class: 'btn big', onclick: () => {
+        m.close();
+        this.tryNextHouse();
+      } }, 'לבית הבא')],
     });
+  }
+
+  private houseDone() {
+    return TASKS.length > 0 && TASKS.every((t) => store.isTaskDone(t.id));
+  }
+
+  /** Banner shown when the house is finished: go to the next one (or wait for its level). */
+  private nextHouseBanner(): HTMLElement | null {
+    if (!this.houseDone() || store.s.house >= HOUSE_COUNT - 1) return null;
+    const next = houseInfo(store.s.house + 1);
+    const ready = store.s.maxLevel >= next.startLevel;
+    return h('div', { class: 'house-banner' },
+      sprite(ready ? 'ui_home' : 'ui_lock', 40),
+      h('div', {}, h('b', {}, `הבית הבא: ${next.name}`), h('div', { class: 'muted' }, ready ? 'הכל מוכן – יוצאים לדרך!' : `ייפתח כשתגיע לשלב ${next.startLevel}`)),
+      ready ? h('button', { class: 'btn small', onclick: () => this.tryNextHouse() }, 'יאללה!') : h('button', { class: 'btn small blue', onclick: () => this.nav.play() }, 'לשחק'),
+    );
+  }
+
+  private tryNextHouse() {
+    const next = houseInfo(store.s.house + 1);
+    if (store.s.maxLevel < next.startLevel) {
+      speech(`הבית הבא – ${next.name} – יחכה לנו בשלב ${next.startLevel}. בוא נמשיך לשחק!`, { mood: 'plans' });
+      this.render();
+      return;
+    }
+    this.startNextHouse();
+  }
+
+  private startNextHouse() {
+    const st = store.s;
+    st.archive = st.archive.filter((a) => a.idx !== st.house);
+    st.archive.push({ idx: st.house, slots: st.slots, finishes: st.finishes, extras: st.extras });
+    st.house = Math.min(HOUSE_COUNT - 1, st.house + 1);
+    applyHouse(st.house);
+    const fresh = freshHouseState(st.house);
+    st.slots = fresh.slots;
+    st.finishes = fresh.finishes;
+    st.extras = [];
+    st.tasksDone = [];
+    st.chests = [];
+    store.saveNow();
+    store.commit();
+    const info = houseInfo(st.house);
+    this.view.loadHouse(info.theme, st, store.isStudyBuilt());
+    this.room = 'house';
+    this.view.setExterior(true);
+    this.view.focus('house');
+    this.render();
+    sfx.magic();
+    confetti(60);
+    const lines = [`ברוכים הבאים ל${info.name}!`, info.story, 'בוא נתחיל לעבוד – לחץ על המשימה הראשונה!'];
+    const moods = ['wave', 'plans', 'hammer'] as const;
+    let i = 0;
+    const next = () => {
+      if (i < lines.length) speech(lines[i], { onDone: next, mood: moods[i++] });
+      else this.view.setExterior(false);
+    };
+    setTimeout(next, 700);
+  }
+
+  // ------------------------------------------------------------------ visiting a finished house
+
+  private visit(idx: number) {
+    const a = store.s.archive.find((x) => x.idx === idx);
+    if (!a) return;
+    applyHouse(idx);
+    this.visiting = idx;
+    this.view.loadHouse(houseInfo(idx).theme, a, true);
+    this.room = 'house';
+    this.view.setExterior(true);
+    this.view.focus('house');
+    this.render();
+  }
+
+  private endVisit(rerender = true) {
+    if (this.visiting === null) return;
+    this.visiting = null;
+    applyHouse(store.s.house);
+    this.view.loadHouse(houseInfo(store.s.house).theme, store.s, store.isStudyBuilt());
+    this.view.setExterior(false);
+    this.view.focus('house');
+    if (rerender) this.render();
+  }
+
+  private renderVisit() {
+    this.pins = [];
+    const info = houseInfo(this.visiting!);
+    const bar = h('div', { class: 'house-banner' },
+      sprite('ui_home', 40),
+      h('div', {}, h('b', {}, `ביקור: ${info.name}`), h('div', { class: 'muted' }, 'סובב והגדל כדי להסתכל מכל הכיוונים')),
+      h('button', { class: 'btn small', onclick: () => this.endVisit() }, 'חזרה לבית שלי'),
+    );
+    const ext = h('button', { class: 'round-btn', style: { position: 'absolute', bottom: '14px', left: '14px', pointerEvents: 'auto' }, onclick: () => this.view.setExterior(!this.view.exterior) }, icon('roof'), h('span', { class: 'lbl' }, 'פנים/חוץ'));
+    this.chrome = h('div', { style: { position: 'absolute', inset: '0', pointerEvents: 'none' } }, bar, ext);
+    this.el.append(this.chrome);
   }
 
   // ------------------------------------------------------------------ chooser (1 of N with live preview)
@@ -685,7 +828,7 @@ export class HomeScreen {
   // ------------------------------------------------------------------ tap furniture in 3D → move / rotate
 
   private onPick(p: { kind: 'slot' | 'extra' | 'builder'; id: string } | null) {
-    if (!p || this.mode !== 'normal' || this.busy || hasModal()) return;
+    if (!p || this.mode !== 'normal' || this.busy || hasModal() || this.visiting !== null) return;
     if (p.kind === 'builder') {
       this.view.builder.wave();
       speech(BUILDER_TIPS[Math.floor(Math.random() * BUILDER_TIPS.length)], { mood: (['wave', 'wink', 'plans', 'laugh'] as const)[Math.floor(Math.random() * 4)] });

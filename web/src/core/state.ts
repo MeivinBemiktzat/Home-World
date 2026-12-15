@@ -1,6 +1,7 @@
 // Game state + reliable persistence (localStorage + native atomic file with backup).
 import { Emitter, todayKey } from './util';
-import { SLOTS, FINISH_SLOTS, TASKS, RoomId } from '../data/house';
+import { TASKS, RoomId } from '../data/house';
+import { freshHouseState, housePlan } from '../data/houses';
 
 export interface PlacedSlot {
   v: string; // item id
@@ -46,6 +47,23 @@ export interface GameState {
   stats: { wins: number; plays: number; specials: number; boostersUsed: number; collected: number };
   flags: Record<string, boolean>;
   chests: string[];
+  /** index of the house being renovated (0..49) */
+  house: number;
+  /** finished houses, kept so they can be visited */
+  archive: ArchivedHouse[];
+  wheel: { spins: number; specialDay: string; spun: number };
+  /** claimed achievement ids */
+  ach: string[];
+  /** consecutive first-try wins */
+  streak: number;
+  bonus: { played: number; wins: number };
+}
+
+export interface ArchivedHouse {
+  idx: number;
+  slots: Record<string, PlacedSlot>;
+  finishes: Record<string, string>;
+  extras: ExtraItem[];
 }
 
 export const SAVE_VERSION = 1;
@@ -64,10 +82,7 @@ declare global {
 }
 
 export function defaultState(): GameState {
-  const slots: Record<string, PlacedSlot> = {};
-  for (const s of SLOTS) slots[s.id] = { v: s.initial };
-  const finishes: Record<string, string> = {};
-  for (const f of FINISH_SLOTS) finishes[f.id] = f.initial;
+  const { slots, finishes } = freshHouseState(0);
   return {
     v: SAVE_VERSION,
     savedAt: 0,
@@ -89,6 +104,12 @@ export function defaultState(): GameState {
     stats: { wins: 0, plays: 0, specials: 0, boostersUsed: 0, collected: 0 },
     flags: {},
     chests: [],
+    house: 0,
+    archive: [],
+    wheel: { spins: 1, specialDay: '', spun: 0 },
+    ach: [],
+    streak: 0,
+    bonus: { played: 0, wins: 0 },
   };
 }
 
@@ -123,8 +144,11 @@ function migrate(st: GameState): GameState {
   out.boosters = { ...d.boosters, ...(st.boosters || {}) };
   out.settings = { ...d.settings, ...(st.settings || {}) };
   out.stats = { ...d.stats, ...(st.stats || {}) };
-  out.slots = { ...d.slots, ...(st.slots || {}) };
-  out.finishes = { ...d.finishes, ...(st.finishes || {}) };
+  const fresh = freshHouseState(st.house || 0);
+  out.slots = { ...fresh.slots, ...(st.slots || {}) };
+  out.finishes = { ...fresh.finishes, ...(st.finishes || {}) };
+  out.wheel = { ...d.wheel, ...(st.wheel || {}) };
+  out.bonus = { ...d.bonus, ...(st.bonus || {}) };
   out.flags = st.flags || {};
   out.v = SAVE_VERSION;
   return out as GameState;
@@ -209,6 +233,13 @@ class Store extends Emitter<Events> {
     if (room === 'living') return true;
     const unlockTask = TASKS.find((t) => t.unlock === room);
     return !unlockTask || this.isTaskDone(unlockTask.id);
+  }
+
+  /** The study wing exists (pre-built in this house, or its extension task is done). */
+  isStudyBuilt() {
+    if (housePlan(this.s.house).studyPrebuilt) return true;
+    const t = TASKS.find((x) => x.unlock === 'study');
+    return !t || this.isTaskDone(t.id);
   }
 
   reset() {

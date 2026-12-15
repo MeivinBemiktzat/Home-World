@@ -9,6 +9,8 @@ import { FRAMES, RoomId, SLOTS, SlotDef, FINISH_SLOTS } from '../data/house';
 import { CATALOG } from '../data/catalog';
 import { mulberry32 } from '../core/util';
 import { blob } from './models/common';
+import type { HouseTheme } from '../data/houses';
+import { buildScenery } from './scenery';
 
 export const WALL_H = 2.9;
 export const WALL_T = 0.18;
@@ -99,6 +101,7 @@ export class House {
   lampMarkers: { obj: THREE.Object3D; local: THREE.Vector3; color: THREE.Color; intensity: number; night: boolean }[] = [];
   animated: THREE.Object3D[] = [];
   private finishState: Record<string, string> = {};
+  theme: HouseTheme = { biome: 'hills', roof: 'hip', sky: 'day', groundInitial: 'lawn_dry', groundOptions: ['lawn_green'], facadeInitial: 'facade_old', facadeOptions: [], roofInitial: 'roof_old', roofOptions: [], seed: 42 };
 
   constructor() {
     this.root.add(this.shell, this.roofGroup, this.slotsGroup, this.extrasGroup);
@@ -138,54 +141,7 @@ export class House {
     this.ground.position.y = GROUND_Y;
     this.ground.receiveShadow = true;
     this.shell.add(this.ground);
-    // scenery ring: hills & trees beyond the fence (merged for performance)
-    const rnd = mulberry32(42);
-    const geos: THREE.BufferGeometry[] = [];
-    const trunkGeos: THREE.BufferGeometry[] = [];
-    const geos2: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 70; i++) {
-      const a = rnd() * Math.PI * 2;
-      const r = 20 + rnd() * 26;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (Math.abs(x) < 13 && z > -10 && z < 16) continue;
-      const s = 0.8 + rnd() * 1.4;
-      const tall = rnd() < 0.45;
-      const target = rnd() < 0.5 ? geos : geos2;
-      if (tall) {
-        const g = blob(1, i % 7, 2, 0.12).clone();
-        g.scale(s * 0.55, s * 2.4, s * 0.55);
-        g.translate(x, GROUND_Y + s * 2.2, z);
-        target.push(g);
-      } else {
-        // clustered crown of three lumps
-        for (let k = 0; k < 3; k++) {
-          const g = blob(1, (i + k) % 7, 2, 0.2).clone();
-          const ks = s * (k === 0 ? 1 : 0.72);
-          g.scale(ks, ks * 0.9, ks);
-          const ang = k * 2.1 + i;
-          g.translate(x + (k ? Math.cos(ang) * s * 0.6 : 0), GROUND_Y + s * (k ? 1.15 : 1.5), z + (k ? Math.sin(ang) * s * 0.6 : 0));
-          target.push(g);
-        }
-      }
-      const tg = new THREE.CylinderGeometry(0.1 * s, 0.16 * s, s * 1.2, 6);
-      tg.translate(x, GROUND_Y + s * 0.6, z);
-      trunkGeos.push(tg);
-    }
-    this.shell.add(new THREE.Mesh(mergeGeometries(geos), M.foliage('#4f7f45')));
-    this.shell.add(new THREE.Mesh(mergeGeometries(geos2), M.foliage('#6b9a4c')));
-    this.shell.add(new THREE.Mesh(mergeGeometries(trunkGeos), M.wood('#5f4128', 0.9)));
-    // distant hills
-    const hillGeos: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + rnd() * 0.2;
-      const g = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(14 + rnd() * 10, 4 + rnd() * 5, 10 + rnd() * 6);
-      g.rotateY(-a);
-      g.translate(Math.cos(a) * 62, GROUND_Y - 0.5, Math.sin(a) * 62);
-      hillGeos.push(g);
-    }
-    const hills = new THREE.Mesh(mergeGeometries(hillGeos), new THREE.MeshStandardMaterial({ color: '#6f9a5e', roughness: 1 }));
-    this.shell.add(hills);
+    this.shell.add(buildScenery(this.theme.biome, this.theme.seed, GROUND_Y));
   }
 
   private buildFoundation(studyBuilt: boolean) {
@@ -468,6 +424,7 @@ export class House {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
+    m.userData.roofSurface = true;
     m.castShadow = true;
     m.receiveShadow = true;
     (mat as THREE.Material).side = THREE.DoubleSide;
@@ -484,8 +441,22 @@ export class House {
   private buildRoof(roofFinish: string, studyBuilt: boolean) {
     disposeChildren(this.roofGroup);
     const mat = finishMaterial(roofFinish);
-    this.hipRoof(-8, 8, 0, 6, 2.3, mat);
-    this.hipRoof(-8, studyBuilt ? 8 : 3, -6, 0, 2.0, mat);
+    const type = this.theme.roof;
+    const backX2 = studyBuilt ? 8 : 3;
+    if (type === 'flat') {
+      this.flatRoof(-8, 8, 0, 6, mat);
+      this.flatRoof(-8, backX2, -6, 0, mat);
+      this.solarHeater(-4.8, -3.2);
+      if (studyBuilt) this.solarHeater(5.6, -3.4);
+      return;
+    }
+    if (type === 'gable') {
+      this.gableRoof(-8, 8, 0, 6, 2.3, mat);
+      this.gableRoof(-8, backX2, -6, 0, 2.0, mat);
+    } else {
+      this.hipRoof(-8, 8, 0, 6, 2.3, mat);
+      this.hipRoof(-8, backX2, -6, 0, 2.0, mat);
+    }
     // chimney
     const ch = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.2, 0.7), M.stone('#a69a8a'));
     ch.position.set(-6.4, WALL_H + 1.4, 2.4);
@@ -493,6 +464,121 @@ export class House {
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.85), M.concrete('#8f8a84'));
     cap.position.set(-6.4, WALL_H + 2.55, 2.4);
     this.roofGroup.add(ch, cap);
+  }
+
+  /** Flat concrete roof with a parapet (the facade material) – typical Israeli house. */
+  private flatRoof(x1: number, x2: number, z1: number, z2: number, mat: THREE.Material) {
+    const o = 0.12;
+    const y = WALL_H - 0.02;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1 + o * 2, 0.22, z2 - z1 + o * 2), M.concrete('#cfc9be'));
+    slab.position.set((x1 + x2) / 2, y + 0.11, (z1 + z2) / 2);
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    const top = new THREE.PlaneGeometry(x2 - x1 + o * 2 - 0.3, z2 - z1 + o * 2 - 0.3);
+    top.rotateX(-Math.PI / 2);
+    top.translate((x1 + x2) / 2, y + 0.225, (z1 + z2) / 2);
+    worldUV(top);
+    const topM = new THREE.Mesh(top, mat);
+    topM.userData.roofSurface = true;
+    topM.receiveShadow = true;
+    this.roofGroup.add(slab, topM);
+    const fac = finishMaterial(this.finishState.facade || 'facade_old');
+    const ph = 0.55, pt = 0.16;
+    for (const [w, d, x, z] of [[x2 - x1 + o * 2, pt, (x1 + x2) / 2, z1 - o + pt / 2], [x2 - x1 + o * 2, pt, (x1 + x2) / 2, z2 + o - pt / 2], [pt, z2 - z1 + o * 2, x1 - o + pt / 2, (z1 + z2) / 2], [pt, z2 - z1 + o * 2, x2 + o - pt / 2, (z1 + z2) / 2]]) {
+      const g = new THREE.BoxGeometry(w, ph, d);
+      g.translate(x, y + 0.22 + ph / 2, z);
+      worldUV(g);
+      const m = new THREE.Mesh(g, fac);
+      m.userData.facadeSurface = true;
+      m.castShadow = true;
+      this.roofGroup.add(m);
+      const capG = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.06, d + 0.04), M.stone('#d8d2c6'));
+      capG.position.set(x, y + 0.22 + ph + 0.03, z);
+      this.roofGroup.add(capG);
+    }
+  }
+
+  /** Solar water heater ("dud shemesh"): tilted panels + white tank on a frame. */
+  private solarHeater(x: number, z: number) {
+    const g = new THREE.Group();
+    const y = WALL_H + 0.24;
+    const panelMat = new THREE.MeshStandardMaterial({ color: '#1d2f4a', roughness: 0.25, metalness: 0.4 });
+    for (const dx of [-0.55, 0.55]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 1.8), panelMat);
+      p.rotation.x = -0.6;
+      p.position.set(dx, y + 0.55, 0.3);
+      g.add(p);
+    }
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 2.0, 16), M.lacquer('#f2f2ee', 0.4));
+    tank.rotation.z = Math.PI / 2;
+    tank.position.set(0, y + 1.25, -0.55);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.05, 0.05), M.metal('#9aa0a6'));
+    frame.position.set(0, y + 0.95, -0.55);
+    g.add(tank, frame);
+    for (const dx of [-0.95, 0.95]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.0, 0.05), M.metal('#9aa0a6'));
+      leg.position.set(dx, y + 0.5, -0.55);
+      g.add(leg);
+    }
+    g.traverse((o) => ((o as THREE.Mesh).isMesh && (o.castShadow = true)));
+    g.position.set(x, 0, z);
+    this.roofGroup.add(g);
+  }
+
+  /** Pitched roof with two slopes and triangular gable walls at the short ends. */
+  private gableRoof(x1: number, x2: number, z1: number, z2: number, rise: number, mat: THREE.Material) {
+    const o = 0.45;
+    const y = WALL_H - 0.05;
+    const along = x2 - x1 >= z2 - z1;
+    const verts: number[] = [];
+    const uvs: number[] = [];
+    const quad = (a: number[], b: number[], c: number[], d: number[], mode: 'x' | 'z') => {
+      for (const tri of [[a, b, c], [a, c, d]]) {
+        verts.push(...tri[0], ...tri[1], ...tri[2]);
+        for (const p of tri) uvs.push(mode === 'x' ? p[0] : p[2], (mode === 'x' ? p[2] : p[0]) + p[1] * 1.2);
+      }
+    };
+    const top = y + rise;
+    const gable: number[] = [];
+    if (along) {
+      const zc = (z1 + z2) / 2;
+      const X1 = x1 - o, X2 = x2 + o;
+      quad([X1, y - 0.2, z2 + o], [X2, y - 0.2, z2 + o], [X2, top, zc], [X1, top, zc], 'x');
+      quad([X2, y - 0.2, z1 - o], [X1, y - 0.2, z1 - o], [X1, top, zc], [X2, top, zc], 'x');
+      for (const x of [x1, x2]) gable.push(x, y, z1, x, y, z2, x, top, zc);
+    } else {
+      const xc = (x1 + x2) / 2;
+      const Z1 = z1 - o, Z2 = z2 + o;
+      quad([x1 - o, y - 0.2, Z1], [x1 - o, y - 0.2, Z2], [xc, top, Z2], [xc, top, Z1], 'z');
+      quad([x2 + o, y - 0.2, Z2], [x2 + o, y - 0.2, Z1], [xc, top, Z1], [xc, top, Z2], 'z');
+      for (const z of [z1, z2]) gable.push(x1, y, z, x2, y, z, xc, top, z);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.computeVertexNormals();
+    (mat as THREE.Material).side = THREE.DoubleSide;
+    const m = new THREE.Mesh(g, mat);
+    m.userData.roofSurface = true;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    this.roofGroup.add(m);
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(gable, 3));
+    const guv: number[] = [];
+    for (let i = 0; i < gable.length; i += 3) guv.push(along ? gable[i + 2] : gable[i], gable[i + 1]);
+    gg.setAttribute('uv', new THREE.Float32BufferAttribute(guv, 2));
+    gg.computeVertexNormals();
+    const fac = finishMaterial(this.finishState.facade || 'facade_old');
+    fac.side = THREE.DoubleSide;
+    const gm = new THREE.Mesh(gg, fac);
+    gm.userData.facadeSurface = true;
+    gm.castShadow = true;
+    this.roofGroup.add(gm);
+    // ridge
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(along ? x2 - x1 + o * 2 : 0.16, 0.12, along ? 0.16 : z2 - z1 + o * 2), M.concrete('#6e625a'));
+    ridge.position.set((x1 + x2) / 2, top + 0.02, (z1 + z2) / 2);
+    this.roofGroup.add(ridge);
   }
 
   setRoofVisible(v: boolean) {
@@ -514,12 +600,16 @@ export class House {
     } else if (slotId === 'facade') {
       const mat = finishMaterial(finishId);
       for (const ref of this.wallFaceRefs) if (ref.room === 'outside') (ref.mesh.material as THREE.Material[])[ref.index] = mat;
+      this.roofGroup.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && m.userData.facadeSurface) m.material = mat;
+      });
     } else if (slotId === 'roof') {
       const mat = finishMaterial(finishId);
       mat.side = THREE.DoubleSide;
       this.roofGroup.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (m.isMesh && m.geometry.type === 'BufferGeometry') m.material = mat;
+        if (m.isMesh && m.userData.roofSurface) m.material = mat;
       });
     } else if (slotId === 'lawn') {
       this.ground.material = finishMaterial(finishId);
@@ -574,6 +664,16 @@ export class House {
     this.extraObjects.set(uid, obj);
     this.registerAnimated(obj);
     return obj;
+  }
+
+  /** Removes every slot model (before showing another house). */
+  clearSlots() {
+    for (const [, o] of this.slotObjects) {
+      this.slotsGroup.remove(o);
+      this.unregisterLamps(o);
+      this.animated = this.animated.filter((a) => !isDescendant(a, o));
+    }
+    this.slotObjects.clear();
   }
 
   removeExtra(uid: string) {

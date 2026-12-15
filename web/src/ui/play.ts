@@ -2,7 +2,10 @@
 import { store } from '../core/state';
 import { sfx } from '../core/audio';
 import { levelReward, bumpMission } from '../core/economy';
-import { getLevel, MAX_LEVEL, CHAPTERS, chapterOf, LevelDef } from '../data/levels';
+import { getLevel, MAX_LEVEL, CHAPTERS, chapterOf, LevelDef, levelTier } from '../data/levels';
+import { HOUSE_COUNT, houseInfo } from '../data/houses';
+import { streakBoosters, bonusAfterLevel } from '../core/extras';
+import { offerBonus } from './extras';
 import { Match3Game, GoalState } from '../match3/game';
 import { goalIcon } from '../match3/sprites';
 import { h, icon, modal, toast, confetti, builderSvg, hasModal, closeTopModal, fluent } from './dom';
@@ -20,6 +23,7 @@ export interface PlayNav {
 
 export class MapScreen {
   el: HTMLElement;
+  private minShown: number | null = null;
   constructor(private nav: PlayNav) {
     this.el = h('div', { class: 'map' });
   }
@@ -45,21 +49,22 @@ export class MapScreen {
   render() {
     const cur = store.s.maxLevel;
     const shownMax = Math.min(MAX_LEVEL, Math.max(cur + 25, 40));
+    const shownMin = Math.max(1, Math.min(this.minShown ?? cur - 60, cur - 60));
     const step = 110;
     const W = Math.min(window.innerWidth, 640);
     const top = 120, bottom = 160;
-    const totalH = top + bottom + (shownMax - 1) * step;
+    const totalH = top + bottom + (shownMax - shownMin) * step;
     const inner = h('div', { class: 'map-inner', style: { height: totalH + 'px', maxWidth: '640px', margin: '0 auto' } });
     const pos = (n: number) => {
-      const y = totalH - bottom - (n - 1) * step;
+      const y = totalH - bottom - (n - shownMin) * step;
       const x = W / 2 + Math.sin(n * 0.9) * (W * 0.3);
       return { x, y };
     };
     // path
     let d = '';
-    for (let n = 1; n <= shownMax; n++) {
+    for (let n = shownMin; n <= shownMax; n++) {
       const p = pos(n);
-      d += (n === 1 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ' ';
+      d += (n === shownMin ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ' ';
     }
     const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svgEl.setAttribute('class', 'path');
@@ -71,18 +76,37 @@ export class MapScreen {
     const decos = ['d_oak', 'd_flowerbed', 'd_cypress', 'd_birdhouse', 'd_palm', 'd_fountain', 'd_bush', 'd_lemon', 'd_plant', 'd_bench', 'd_butterfly', 'd_lamp', 'd_rock', 'd_mailbox', 'd_fence', 'r_sprout'];
     for (const ch of CHAPTERS) {
       if (ch.from > shownMax) break;
+      if (ch.from < shownMin) continue;
       const p = pos(ch.from);
       inner.appendChild(h('div', { class: 'chapter-banner', style: { top: p.y + 46 + 'px', background: ch.color } }, ch.name));
     }
-    for (let n = 2; n <= shownMax; n += 3) {
+    for (let n = shownMin + 1; n <= shownMax; n += 3) {
       const p = pos(n);
       const side = p.x > W / 2 ? -1 : 1;
       inner.appendChild(h('div', { class: 'map-deco', style: { left: Math.max(4, Math.min(W - 50, p.x + side * (W * 0.32))) + 'px', top: p.y - 30 + 'px' } }, sprite(decos[n % decos.length], 54)));
     }
-    for (let n = 1; n <= shownMax; n++) {
+    // house milestones
+    for (let i = 1; i < HOUSE_COUNT; i++) {
+      const hi = houseInfo(i);
+      if (hi.startLevel < shownMin || hi.startLevel > shownMax) continue;
+      const p = pos(hi.startLevel);
+      const side = p.x > W / 2 ? -1 : 1;
+      inner.appendChild(h('div', { class: 'map-house', style: { left: Math.max(60, Math.min(W - 60, p.x + side * 92)) + 'px', top: p.y + 'px' } }, sprite('ui_home', 46), h('span', {}, `בית ${i + 1}`)));
+    }
+    if (shownMin > 1) {
+      const p = pos(shownMin);
+      inner.appendChild(h('button', { class: 'btn small gray map-more', style: { top: p.y + 60 + 'px' }, onclick: () => {
+        this.minShown = Math.max(1, shownMin - 100);
+        const keep = this.el.scrollHeight - this.el.scrollTop;
+        this.render();
+        requestAnimationFrame(() => (this.el.scrollTop = this.el.scrollHeight - keep));
+      } }, 'שלבים קודמים'));
+    }
+    for (let n = shownMin; n <= shownMax; n++) {
       const p = pos(n);
       const best = store.s.levels[n] || 0;
-      const cls = n < cur || best ? 'done' : n === cur ? 'current' : 'locked';
+      const tier = levelTier(n);
+      const cls = (n < cur || best ? 'done' : n === cur ? 'current' : 'locked') + (tier ? ' tier' + tier : '');
       const node = h('div', { class: 'lvl ' + cls, style: { left: p.x + 'px', top: p.y + 'px' }, onclick: () => {
         if (n > cur) {
           sfx.bad();
@@ -91,6 +115,7 @@ export class MapScreen {
         }
         levelIntro(n, this.nav);
       } }, n > cur ? icon('lock') : String(n));
+      if (bonusAfterLevel(n) && n >= cur) node.appendChild(h('span', { class: 'gift-mark' }, sprite('r_giftbox', 26)));
       if (best) node.appendChild(h('div', { class: 'stars' }, ...[1, 2, 3].map((i) => {
         const s = icon('star');
         if (i > best) (s.firstElementChild as HTMLElement).style.filter = 'grayscale(1) brightness(.8)';
@@ -99,6 +124,9 @@ export class MapScreen {
       inner.appendChild(node);
     }
     this.el.replaceChildren(inner);
+    disposeTopbar(document.querySelector('.map-top .topbar'));
+    document.querySelector('.map-top')?.remove();
+    document.querySelector('.map-back')?.remove();
     const mapTop = h('div', { class: 'map-top' }, topbar({ onBack: () => this.nav.home(), onShop: () => openShop() }));
     const back = h('button', { class: 'round-btn map-back', onclick: () => this.nav.home() }, icon('home'), h('span', { class: 'lbl' }, 'הבית'));
     this.el.parentElement!.append(mapTop, back);
@@ -149,16 +177,21 @@ export function levelIntro(n: number, nav: PlayNav) {
     return b;
   }));
   const best = store.s.levels[n] || 0;
+  const tier = levelTier(n);
+  const free = streakBoosters();
+  const streakRow = store.s.streak > 0
+    ? h('div', { class: 'streak-row' }, sprite('r_sparkle', 26), `רצף ניצחונות: ${store.s.streak} · מתנה בלוח: `, ...free.map((k) => h('span', { style: { width: '26px', height: '26px', display: 'inline-flex' } }, sprite(k === 'plane' ? 'sp_plane' : k === 'rocket' ? 'sp_rocket_h' : 'sp_bomb', 26))))
+    : h('div', { class: 'streak-row' }, sprite('r_sparkle', 26), 'נצח ברצף כדי לקבל מגברים בחינם!');
   const m = modal({
     title: `שלב ${n}`,
-    color: '',
+    color: tier === 2 ? 'red' : '',
     body: [
+      tier ? h('div', { class: 'center', style: { marginBottom: '6px' } }, h('span', { class: 'tier-badge t' + tier }, tier === 2 ? 'שלב קשה מאוד!' : 'שלב קשה')) : null,
       h('div', { class: 'center muted', style: { marginTop: '-4px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '4px' } }, chapterOf(n).name, best ? ' · שיא:' : null, ...(best ? Array.from({ length: best }, () => h('span', { style: { width: '18px', height: '18px', display: 'inline-flex' } }, icon('star'))) : [])),
-      h('div', { class: 'center', style: { fontWeight: '900', fontSize: '18px', marginTop: '8px' } }, 'המטרות'),
-      goals,
-      h('div', { class: 'center muted' }, `${lv.moves} מהלכים · בחר מגברים לפתיחה:`),
-      pre,
-    ],
+      h('div', { class: 'intro-grid' },
+        h('div', {}, h('div', { class: 'center', style: { fontWeight: '900', fontSize: '18px', marginTop: '8px' } }, 'המטרות'), goals),
+        h('div', {}, h('div', { class: 'center muted' }, `${lv.moves} מהלכים · בחר מגברים לפתיחה:`), pre, streakRow)),
+    ].filter(Boolean) as HTMLElement[],
     foot: [h('button', { class: 'btn big', style: { width: '100%' }, onclick: () => {
       for (const k of chosen) store.s.boosters[k] = Math.max(0, (store.s.boosters[k] || 0) - 1);
       if (chosen.size) {
@@ -167,7 +200,7 @@ export function levelIntro(n: number, nav: PlayNav) {
       }
       store.commit();
       m.close();
-      pendingPre = [...chosen];
+      pendingPre = [...chosen, ...streakBoosters()];
       nav.playLevel(n);
     } }, 'שחק!')],
   });
@@ -471,13 +504,21 @@ export class GameScreen {
     const prev = store.s.levels[this.n] || 0;
     const first = !prev;
     const rw = levelReward(this.n, stars, Math.min(movesLeft, 15), first, prev);
+    const tier = levelTier(this.n);
+    let tierDia = 0;
+    if (tier) {
+      rw.coins = Math.round(rw.coins * (tier === 2 ? 2 : 1.5));
+      if (first) tierDia = tier === 2 ? 15 : 3;
+    }
     const st = store.s;
+    st.streak++;
+    if (first && this.n % 25 === 0) st.wheel.spins++;
     st.levels[this.n] = Math.max(prev, stars);
     if (this.n >= st.maxLevel) st.maxLevel = Math.min(MAX_LEVEL, this.n + 1);
     st.stats.wins++;
     st.stats.collected += g.collected;
     st.stats.specials += g.specialsMade;
-    store.give({ coins: rw.coins, stars: rw.stars });
+    store.give({ coins: rw.coins, stars: rw.stars, diamonds: tierDia });
     store.saveNow();
     bumpMission('win');
     bumpMission('collect', g.collected);
@@ -490,6 +531,7 @@ export class GameScreen {
       st.boosters[gift] = (st.boosters[gift] || 0) + 1;
       store.commit();
     }
+    const bonusNow = first && bonusAfterLevel(this.n);
     confetti(90);
     const starsEl = h('div', { class: 'big-stars' }, ...[1, 2, 3].map(() => icon('star')));
     const svgs = Array.from(starsEl.querySelectorAll('svg'));
@@ -506,19 +548,28 @@ export class GameScreen {
       body: [
         starsEl,
         h('div', { class: 'center', style: { fontWeight: '900', fontSize: '20px', marginBottom: '10px', direction: 'ltr' } }, g.score.toLocaleString('he-IL')),
-        rewardRow({ stars: rw.stars, coins: rw.coins, boosters: gift ? { [gift]: 1 } : undefined }),
+        rewardRow({ stars: rw.stars, coins: rw.coins, diamonds: tierDia || undefined, boosters: gift ? { [gift]: 1 } : undefined }),
+        first && this.n % 25 === 0 ? h('p', { class: 'center', style: { fontWeight: '800', margin: '6px 0 0', color: '#7446e0' } }, 'בונוס: סיבוב בגלגל המזל!') : null,
         h('p', { class: 'center muted', style: { marginBottom: 0 } }, 'השתמש בכוכבים כדי לשפץ את הבית!'),
       ],
       foot: [
         h('button', { class: 'btn blue', onclick: (e: MouseEvent) => {
           m.close();
-          this.nav.home();
-          setTimeout(() => flyReward({ stars: rw.stars, coins: rw.coins }, { x: e.clientX, y: e.clientY }), 350);
+          const go = () => {
+            this.nav.home();
+            setTimeout(() => flyReward({ stars: rw.stars, coins: rw.coins }, { x: e.clientX, y: e.clientY }), 350);
+          };
+          if (bonusNow) offerBonus(go);
+          else go();
         } }, icon('home'), ' לבית'),
         this.n < MAX_LEVEL ? h('button', { class: 'btn', onclick: () => {
           m.close();
-          this.nav.map();
-          setTimeout(() => levelIntro(this.n + 1, this.nav), 250);
+          const go = () => {
+            this.nav.map();
+            setTimeout(() => levelIntro(this.n + 1, this.nav), 250);
+          };
+          if (bonusNow) offerBonus(go);
+          else go();
         } }, 'השלב הבא') : null,
       ].filter(Boolean) as HTMLElement[],
     });
@@ -528,6 +579,8 @@ export class GameScreen {
     if (this.finished) return;
     this.finished = true;
     sfx.lose();
+    store.s.streak = 0;
+    store.commit();
     const m = modal({
       title: 'השלב נכשל',
       color: 'red',

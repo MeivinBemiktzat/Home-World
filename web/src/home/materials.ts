@@ -208,6 +208,16 @@ export const FACADES: Record<string, FinishDef> = {
   facade_stone: { id: 'facade_stone', name: 'אבן ירושלמית', swatch: '#e2cfa8', tile: 2.2, make: () => surf(T.brick('#e3d0a8', '#cdbb98'), 0.85, {}, 1.2) },
   facade_brick: { id: 'facade_brick', name: 'לבנים אדומות', swatch: '#a6563a', tile: 1.6, make: () => surf(T.brick('#a8573b'), 0.9, {}, 1.4) },
   facade_blue: { id: 'facade_blue', name: 'טיח תכלת', swatch: '#c2d9e6', tile: 3, make: () => surf(T.plaster('#c5dbe8'), 0.9, {}, 0.5) },
+  facade_cream: { id: 'facade_cream', name: 'טיח שמנת', swatch: '#efe2c4', tile: 3, make: () => surf(T.plaster('#f0e3c6'), 0.9, {}, 0.5) },
+  facade_sand: { id: 'facade_sand', name: 'טיח חול', swatch: '#dcc49a', tile: 3, make: () => surf(T.plaster('#dfc79e'), 0.9, {}, 0.6) },
+  facade_peach: { id: 'facade_peach', name: 'טיח אפרסק', swatch: '#efc2a2', tile: 3, make: () => surf(T.plaster('#f1c6a6'), 0.9, {}, 0.5) },
+  facade_mint: { id: 'facade_mint', name: 'טיח מנטה', swatch: '#bfe0cf', tile: 3, make: () => surf(T.plaster('#c2e2d1'), 0.9, {}, 0.5) },
+  facade_gray: { id: 'facade_gray', name: 'בטון אפור מודרני', swatch: '#a9adb1', tile: 3, make: () => surf(T.plaster('#b0b4b8'), 0.8, {}, 0.4) },
+  facade_yellow: { id: 'facade_yellow', name: 'טיח צהוב שמש', swatch: '#f2d57a', tile: 3, make: () => surf(T.plaster('#f3d77e'), 0.9, {}, 0.5) },
+  facade_stone_gold: { id: 'facade_stone_gold', name: 'אבן זהובה', swatch: '#d9b878', tile: 2.2, make: () => surf(T.brick('#dcbb7c', '#c4a66c'), 0.85, {}, 1.2) },
+  facade_stone_gray: { id: 'facade_stone_gray', name: 'אבן בזלת', swatch: '#5d5e60', tile: 2.2, make: () => surf(T.brick('#636466', '#8b8b88'), 0.9, {}, 1.4) },
+  facade_wood: { id: 'facade_wood', name: 'חיפוי עץ', swatch: '#9b6a40', tile: 2, make: () => surf(T.woodPanel('#a4734a'), 0.6, {}, 0.6) },
+  facade_old_stone: { id: 'facade_old_stone', name: 'אבן ישנה ושחוקה', swatch: '#a99a7f', tile: 2.2, make: () => surf(T.brick('#ab9c80', '#8f8470'), 0.95, {}, 1.4) },
 };
 
 export const ROOFS: Record<string, FinishDef> = {
@@ -215,11 +225,24 @@ export const ROOFS: Record<string, FinishDef> = {
   roof_red: { id: 'roof_red', name: 'רעפים אדומים', swatch: '#b4492f', tile: 2, make: () => surf(T.roofTiles('#b84d31'), 0.6, {}, 1.5) },
   roof_slate: { id: 'roof_slate', name: 'רעפי צפחה', swatch: '#4a5260', tile: 2, make: () => surf(T.roofTiles('#4e5767'), 0.5, {}, 1.5) },
   roof_green: { id: 'roof_green', name: 'רעפים ירוקים', swatch: '#4f7a5a', tile: 2, make: () => surf(T.roofTiles('#4f7d5c'), 0.55, {}, 1.5) },
+  roof_brown: { id: 'roof_brown', name: 'רעפים חומים', swatch: '#6e4a33', tile: 2, make: () => surf(T.roofTiles('#74503a'), 0.6, {}, 1.5) },
+  roof_blue: { id: 'roof_blue', name: 'רעפים כחולים', swatch: '#3e5f86', tile: 2, make: () => surf(T.roofTiles('#43668f'), 0.5, {}, 1.5) },
+  roof_terracotta: { id: 'roof_terracotta', name: 'רעפי טרקוטה', swatch: '#c8693f', tile: 2, make: () => surf(T.roofTiles('#cd6e43'), 0.6, {}, 1.5) },
+  roof_charcoal: { id: 'roof_charcoal', name: 'רעפים פחם', swatch: '#33363b', tile: 2, make: () => surf(T.roofTiles('#383b40'), 0.5, {}, 1.5) },
+  flat_old: { id: 'flat_old', name: 'גג שטוח סדוק', swatch: '#8f8a80', tile: 4, make: () => surf(T.plaster('#99938a', true), 0.95, {}, 1) },
+  flat_white: { id: 'flat_white', name: 'איטום לבן', swatch: '#eeeeea', tile: 4, make: () => surf(T.flatRoof('#eeeeea'), 0.7, {}, 0.3) },
+  flat_gray: { id: 'flat_gray', name: 'איטום אפור', swatch: '#9fa3a7', tile: 4, make: () => surf(T.flatRoof('#a3a7ab'), 0.7, {}, 0.3) },
+  flat_terra: { id: 'flat_terra', name: 'ריצוף גג אדמדם', swatch: '#c98a64', tile: 2, make: () => surf(T.tiles('#cc8d67', '#a8724f', 3), 0.6, {}, 0.4) },
+  flat_garden: { id: 'flat_garden', name: 'גג ירוק', swatch: '#6f9a4c', tile: 5, make: () => surf(T.grass(true), 0.95, {}, 1) },
 };
 
 export const LAWNS: Record<string, FinishDef> = {
   lawn_dry: { id: 'lawn_dry', name: 'עשב יבש', swatch: '#a99c63', tile: 6, make: () => surf(T.grass(false), 1, {}, 1) },
   lawn_green: { id: 'lawn_green', name: 'מדשאה ירוקה', swatch: '#5f9a43', tile: 5, make: () => surf(T.grass(true), 0.95, {}, 1) },
+  lawn_sand: { id: 'lawn_sand', name: 'חול מדבר', swatch: '#e3c992', tile: 8, make: () => surf(T.sand('#e3c992'), 1, {}, 0.8) },
+  lawn_gravel: { id: 'lawn_gravel', name: 'חצץ דקורטיבי', swatch: '#a99d8a', tile: 3, make: () => surf(T.gravel(), 0.95, {}, 1.2) },
+  lawn_dune: { id: 'lawn_dune', name: 'חול ים', swatch: '#efdcb0', tile: 8, make: () => surf(T.sand('#efdcb0'), 1, {}, 0.6) },
+  lawn_dirt: { id: 'lawn_dirt', name: 'אדמה חשופה', swatch: '#7d6045', tile: 5, make: () => surf(T.dirtGround(), 1, {}, 1) },
 };
 
 export const ALL_FINISHES: Record<string, FinishDef> = { ...FLOORS, ...WALLS, ...FACADES, ...ROOFS, ...LAWNS };

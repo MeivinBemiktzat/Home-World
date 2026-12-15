@@ -796,3 +796,37 @@ export function soil(): THREE.Texture {
     return toTex(c);
   });
 }
+
+/** Desert sand with soft ripples. */
+export function sand(base = '#e3c992'): THREE.Texture {
+  return cached('sand:' + base, () => {
+    const c = canvas();
+    const S = c.width;
+    const b = hexToRgb(base);
+    const lo: [number, number, number] = [b[0] * 0.82, b[1] * 0.8, b[2] * 0.76];
+    const hi: [number, number, number] = [Math.min(255, b[0] * 1.08), Math.min(255, b[1] * 1.08), Math.min(255, b[2] * 1.06)];
+    paint(c, (x, y) => {
+      const n = noiseA.fbm(x / S * 6, y / S * 6, 5);
+      const ripple = Math.sin((y / S) * Math.PI * 2 * 14 + noiseB.fbm(x / S * 3, y / S * 3, 3) * 9) * 0.5 + 0.5;
+      const grain = noiseB.get(x / 1.3, y / 1.3) * 0.18;
+      return mix(lo, hi, n * 0.7 + ripple * 0.25 + grain);
+    });
+    return toTex(c);
+  });
+}
+
+/** Flat roof membrane / screed with joints (Israeli flat roofs). */
+export function flatRoof(color: string): THREE.Texture {
+  return cached('flatroof:' + color, () => {
+    const c = canvas();
+    const S = c.width;
+    const b = hexToRgb(color);
+    paint(c, (x, y, u, v) => {
+      const n = noiseA.fbm(u * 9, v * 9, 4);
+      const joint = (x % (S / 2) < 3 || y % (S / 2) < 3) ? 0.82 : 1;
+      const k = (0.9 + n * 0.18) * joint;
+      return [b[0] * k, b[1] * k, b[2] * k];
+    });
+    return toTex(c);
+  });
+}
